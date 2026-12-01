@@ -184,13 +184,30 @@ export class OtpService {
 
     const demoCode = this.config.REVIEWER_DEMO_PHONE && this.config.REVIEWER_DEMO_OTP;
     const isReviewer = Boolean(demoCode && phone === this.config.REVIEWER_DEMO_PHONE);
+    const hasLiveSmsCredentials =
+      this.config.OTP_PROVIDER === 'esms'
+        ? Boolean(this.config.ESMS_API_KEY && this.config.ESMS_SECRET_KEY)
+        : this.config.OTP_PROVIDER === 'zalo_zns'
+          ? Boolean(this.config.ZALO_ZNS_ACCESS_TOKEN && this.config.ZALO_ZNS_TEMPLATE_ID)
+          : false;
+    const testerAllowlist = new Set(
+      (this.config.CLOSED_TESTER_PHONES ?? '').split(',').filter(Boolean)
+    );
+    const closedTestCode = this.config.CLOSED_TEST_OTP;
+    const isClosedTester =
+      Boolean(closedTestCode) &&
+      !isReviewer &&
+      (testerAllowlist.size > 0 ? testerAllowlist.has(phone) : !hasLiveSmsCredentials);
+
     let code: string;
     if (isReviewer && demoCode) {
       code = demoCode;
+    } else if (isClosedTester && closedTestCode) {
+      code = closedTestCode;
     } else {
       do {
         code = crypto.randomInt(0, 1_000_000).toString().padStart(6, '0');
-      } while (code === demoCode);
+      } while (code === demoCode || code === closedTestCode);
     }
     const salt = crypto.randomBytes(16).toString('hex');
     const codeHash = hashOtpCode(code, salt);
@@ -206,7 +223,7 @@ export class OtpService {
       },
     });
 
-    if (!isReviewer) {
+    if (!isReviewer && !isClosedTester) {
       await this.provider.sendOtp(phone, code, this.config.OTP_TTL_SECONDS);
     }
 

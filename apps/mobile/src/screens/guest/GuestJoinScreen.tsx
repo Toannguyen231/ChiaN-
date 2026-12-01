@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { InvitePreviewDto } from '@chiane/shared';
-import IconShieldPurple from '../../../assets/figma/icon-shield-purple.svg';
+import IconShield from '../../../assets/figma/icon-shield.svg';
 import {
   AppHeader,
   ChiaNeButton,
@@ -17,7 +17,7 @@ import { ApiClientError } from '../../services/apiClient';
 import { groupsApi } from '../../services/groupsApi';
 import { invitesApi } from '../../services/invitesApi';
 import { useAuthStore } from '../../store/authStore';
-import { colors, fonts, radii } from '../../theme/tokens';
+import { colors, fonts, radii, shadows } from '../../theme/tokens';
 
 type Props =
   | NativeStackScreenProps<AppStackParamList, 'GuestJoin'>
@@ -34,7 +34,7 @@ export function GuestJoinScreen({ navigation, route }: Props) {
 
   const [claimMemberId, setClaimMemberId] = useState<string>();
   const [preview, setPreview] = useState<InvitePreviewDto | null>(null);
-  const guestGroupId = useAuthStore(s => s.guestSession?.groupId);
+  const guestGroupId = useAuthStore((s) => s.guestSession?.groupId);
   const alreadyGuest = authStatus === 'guest' && !!preview && guestGroupId === preview.groupId;
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<{ title: string; message: string } | null>(null);
@@ -51,9 +51,17 @@ export function GuestJoinScreen({ navigation, route }: Props) {
       setClaimMemberId(undefined);
       setPreview(data);
     } catch (err) {
-      setLoadError(err instanceof ApiClientError && err.code === 'INVITE_NOT_FOUND'
-        ? { title: 'Liên kết mời không hợp lệ', message: 'Hãy xin người mời gửi liên kết mới.' }
-        : { title: 'Chưa tải được thông tin nhóm', message: err instanceof ApiClientError ? err.message : 'Vui lòng thử lại.' });
+      setLoadError(
+        err instanceof ApiClientError && err.code === 'INVITE_NOT_FOUND'
+          ? {
+              title: 'Liên kết mời không hợp lệ',
+              message: 'Hãy xin người mời tạo mã QR hoặc liên kết mới.',
+            }
+          : {
+              title: 'Chưa tải được thông tin nhóm',
+              message: err instanceof ApiClientError ? err.message : 'Vui lòng thử lại.',
+            }
+      );
     } finally {
       setLoading(false);
     }
@@ -65,9 +73,9 @@ export function GuestJoinScreen({ navigation, route }: Props) {
 
   useEffect(() => {
     if (alreadyGuest && preview?.inviteCode === inviteCode.trim().toLowerCase()) {
-      (navigation as NativeStackScreenProps<AppStackParamList, 'GuestJoin'>['navigation']).replace(
-        'GroupDetails', { groupId: preview.groupId }
-      );
+      (
+        navigation as NativeStackScreenProps<AppStackParamList, 'GuestJoin'>['navigation']
+      ).replace('GroupDetails', { groupId: preview.groupId });
     }
   }, [alreadyGuest, inviteCode, navigation, preview]);
 
@@ -78,10 +86,9 @@ export function GuestJoinScreen({ navigation, route }: Props) {
     try {
       if (isAuthenticatedUser) {
         const res = await groupsApi.joinByInviteCode(preview.inviteCode, claimMemberId);
-        (navigation as NativeStackScreenProps<AppStackParamList, 'GuestJoin'>['navigation']).replace(
-          'GroupDetails',
-          { groupId: res.groupId }
-        );
+        (
+          navigation as NativeStackScreenProps<AppStackParamList, 'GuestJoin'>['navigation']
+        ).replace('GroupDetails', { groupId: res.groupId });
       } else {
         const cleanName = displayName.trim();
         if (!cleanName && !claimMemberId) {
@@ -89,15 +96,19 @@ export function GuestJoinScreen({ navigation, route }: Props) {
           setJoining(false);
           return;
         }
-        const session = await invitesApi.joinAsGuest(preview.inviteCode, cleanName || undefined, claimMemberId);
+        const session = await invitesApi.joinAsGuest(
+          preview.inviteCode,
+          cleanName || undefined,
+          claimMemberId
+        );
         await enterGuestSession(session);
       }
     } catch (err) {
-      if (err instanceof ApiClientError && err.code === 'MEMBER_ALREADY_CLAIMED') await loadPreview();
+      if (err instanceof ApiClientError && err.code === 'MEMBER_ALREADY_CLAIMED') {
+        await loadPreview();
+      }
       setSubmitError(
-        err instanceof ApiClientError
-          ? err.message
-          : 'Không thể tham gia nhóm lúc này.'
+        err instanceof ApiClientError ? err.message : 'Không thể tham gia nhóm lúc này.'
       );
     } finally {
       setJoining(false);
@@ -114,14 +125,14 @@ export function GuestJoinScreen({ navigation, route }: Props) {
       backgroundColor={colors.paper}
       header={
         <AppHeader
-          title="Bạn được mời nè"
+          title="Tham gia nhóm"
           onBack={navigation.canGoBack() ? () => navigation.goBack() : undefined}
         />
       }
       footer={
         preview && !loading && !loadError && !preview.isArchived && !alreadyGuest ? (
           <ChiaNeButton
-            label={isAuthenticatedUser ? 'Tham gia nhóm ngay' : 'Tham gia nhóm'}
+            label={isAuthenticatedUser ? 'Tham gia nhóm ngay' : 'Vào nhóm ngay'}
             variant="primary"
             loading={joining}
             disabled={!isAuthenticatedUser && !claimMemberId && !displayName.trim()}
@@ -131,7 +142,7 @@ export function GuestJoinScreen({ navigation, route }: Props) {
       }
     >
       {loading || alreadyGuest ? (
-        <StateView kind="loading" title="Đang mở liên kết mời..." />
+        <StateView kind="loading" title="Đang mở lời mời nhóm..." />
       ) : loadError || !preview ? (
         <StateView
           kind="error"
@@ -143,25 +154,41 @@ export function GuestJoinScreen({ navigation, route }: Props) {
       ) : (
         <View style={styles.content}>
           <View style={styles.heroCard}>
-            <CategoryIcon width={39} height={39} />
+            <View style={styles.heroTopRow}>
+              <View style={[styles.catBadge, { backgroundColor: categoryMeta.badgeBg }]}>
+                <CategoryIcon width={26} height={26} />
+              </View>
+              <View style={styles.eyebrowPill}>
+                <Text style={styles.eyebrowText}>LỜI MỜI NHÓM</Text>
+              </View>
+            </View>
             <Text style={styles.heroTitle}>{preview.name}</Text>
             <Text style={styles.heroSub}>
-              {`${preview.inviterName} mời bạn vào nhóm (${preview.memberCount} thành viên).\nCùng chia chi phí, cùng vui chuyến đi.`}
+              {`${preview.inviterName} mời bạn tham gia (${preview.memberCount} thành viên).\nCùng ghi chi tiêu & chốt sổ sòng phẳng.`}
             </Text>
           </View>
 
-          {!preview.isArchived && Boolean(preview.claimableMembers?.length) && (
+          {!preview.isArchived && Boolean(preview.claimableMembers?.length) ? (
             <View style={styles.accountConfirmCard}>
               <Text style={styles.accountConfirmTitle}>Bạn đã có tên trong nhóm này chưa?</Text>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                {preview.claimableMembers.map(member => (
-                  <ChiaNeChip key={member.id} label={member.displayName} active={claimMemberId === member.id}
-                    onPress={() => setClaimMemberId(member.id)} />
+              <View style={styles.chipsWrap}>
+                {preview.claimableMembers.map((member) => (
+                  <ChiaNeChip
+                    key={member.id}
+                    label={member.displayName}
+                    active={claimMemberId === member.id}
+                    onPress={() => setClaimMemberId(member.id)}
+                  />
                 ))}
-                <ChiaNeChip label="Tạo thành viên mới" active={!claimMemberId} onPress={() => setClaimMemberId(undefined)} />
+                <ChiaNeChip
+                  label="Tạo thành viên mới"
+                  active={!claimMemberId}
+                  onPress={() => setClaimMemberId(undefined)}
+                />
               </View>
             </View>
-          )}
+          ) : null}
+
           {preview.isArchived ? (
             <StateView
               kind="empty"
@@ -176,35 +203,37 @@ export function GuestJoinScreen({ navigation, route }: Props) {
               <Text style={styles.accountConfirmSub}>
                 Bạn sẽ có đầy đủ quyền thành viên để ghi khoản chi, xem số dư tối ưu và xác nhận thanh toán.
               </Text>
-              {submitError ? (
-                <Text style={styles.errorText}>{submitError}</Text>
-              ) : null}
+              {submitError ? <Text style={styles.errorText}>{submitError}</Text> : null}
             </View>
           ) : (
             <>
-              <Text style={styles.question}>Bạn muốn được gọi là gì?</Text>
-              <ChiaNeInput
-                value={displayName}
-                onChangeText={(t) => {
-                  setDisplayName(t);
-                  if (submitError) setSubmitError(null);
-                }}
-                placeholder="Tên hiển thị của bạn"
-                maxLength={60}
-                errorText={submitError}
-              />
+              <View style={styles.guestInputWrap}>
+                <Text style={styles.question}>Bạn muốn hội bạn gọi là gì?</Text>
+                <ChiaNeInput
+                  value={displayName}
+                  onChangeText={(t) => {
+                    setDisplayName(t);
+                    if (submitError) setSubmitError(null);
+                  }}
+                  placeholder="Tên hiển thị của bạn"
+                  maxLength={60}
+                  errorText={submitError}
+                />
+              </View>
 
               <View style={styles.guestExplain}>
                 <Text style={styles.guestExplainTitle}>
                   Chưa có tài khoản? Không sao cả.
                 </Text>
                 <Text style={styles.guestExplainBody}>
-                  Bạn vẫn có thể xem và ghi khoản chi bằng liên kết này. Đăng ký sau bằng số điện thoại để lưu lịch sử dài lâu và nhận nhắc nhẹ.
+                  Bạn vẫn xem và ghi khoản chi bình thường. Đăng ký SĐT sau nếu muốn lưu lịch sử dài lâu.
                 </Text>
               </View>
 
               <View style={styles.privacyCard}>
-                <IconShieldPurple width={25} height={25} />
+                <View style={styles.privacyBadge}>
+                  <IconShield width={20} height={20} />
+                </View>
                 <Text style={styles.privacyText}>
                   Chỉ thành viên trong nhóm mới xem được khoản chi và số dư của nhóm.
                 </Text>
@@ -219,70 +248,119 @@ export function GuestJoinScreen({ navigation, route }: Props) {
 
 const styles = StyleSheet.create({
   content: {
-    gap: 18,
+    gap: 16,
   },
   heroCard: {
-    minHeight: 196,
-    backgroundColor: colors.lavender,
+    minHeight: 176,
+    backgroundColor: colors.forest,
     borderRadius: radii.heroCard,
     padding: 20,
     justifyContent: 'space-between',
     gap: 10,
+    ...shadows.hero,
+  },
+  heroTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  catBadge: {
+    width: 48,
+    height: 48,
+    borderRadius: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  eyebrowPill: {
+    backgroundColor: colors.forestElevated,
+    borderRadius: radii.pill,
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+    borderWidth: 1,
+    borderColor: 'rgba(208, 244, 119, 0.24)',
+  },
+  eyebrowText: {
+    fontFamily: fonts.bold,
+    fontSize: 10,
+    letterSpacing: 0.6,
+    color: colors.lime,
   },
   heroTitle: {
     fontFamily: fonts.bold,
     fontSize: 25,
-    lineHeight: 34,
-    color: colors.purple,
-    marginTop: 8,
+    lineHeight: 33,
+    color: colors.white,
+    marginTop: 6,
   },
   heroSub: {
     fontFamily: fonts.regular,
-    fontSize: 12,
-    lineHeight: 18,
-    color: colors.purple,
+    fontSize: 13,
+    lineHeight: 19,
+    color: colors.onForestMuted,
+  },
+  chipsWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  guestInputWrap: {
+    gap: 8,
   },
   question: {
-    fontFamily: fonts.semiBold,
-    fontSize: 16,
-    color: colors.ink,
-    marginTop: 4,
-    marginBottom: -4,
-  },
-  guestExplain: {
-    gap: 6,
-  },
-  guestExplainTitle: {
     fontFamily: fonts.semiBold,
     fontSize: 15,
     color: colors.ink,
   },
+  guestExplain: {
+    gap: 4,
+    paddingHorizontal: 2,
+  },
+  guestExplainTitle: {
+    fontFamily: fonts.semiBold,
+    fontSize: 14,
+    color: colors.ink,
+  },
   guestExplainBody: {
     fontFamily: fonts.regular,
-    fontSize: 13,
-    lineHeight: 20,
+    fontSize: 12,
+    lineHeight: 18,
     color: colors.muted,
   },
   privacyCard: {
-    backgroundColor: colors.lavender,
+    backgroundColor: colors.white,
     borderRadius: radii.card,
-    padding: 16,
+    borderWidth: 1,
+    borderColor: colors.line,
+    padding: 15,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
+    ...shadows.card,
+  },
+  privacyBadge: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    backgroundColor: colors.surfaceSubtle,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   privacyText: {
     flex: 1,
-    fontFamily: fonts.medium,
+    fontFamily: fonts.regular,
     fontSize: 12,
     lineHeight: 18,
-    color: colors.purple,
+    color: colors.muted,
   },
   accountConfirmCard: {
     backgroundColor: colors.white,
     borderRadius: radii.card,
+    borderWidth: 1,
+    borderColor: colors.line,
     padding: 18,
-    gap: 8,
+    gap: 10,
+    ...shadows.card,
   },
   accountConfirmTitle: {
     fontFamily: fonts.semiBold,

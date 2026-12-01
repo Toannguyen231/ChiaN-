@@ -8,6 +8,7 @@ import IconArrow from '../../../assets/figma/icon-arrow.svg';
 import IconChevron from '../../../assets/figma/icon-chevron.svg';
 import {
   AppHeader,
+  AvatarBadge,
   ChiaNeButton,
   InfoCard,
   ScreenContainer,
@@ -16,7 +17,7 @@ import {
 import type { AppStackParamList } from '../../navigation/types';
 import { ApiClientError } from '../../services/apiClient';
 import { settlementsApi } from '../../services/settlementsApi';
-import { colors, fonts, radii } from '../../theme/tokens';
+import { colors, fonts, radii, shadows, tabularNums } from '../../theme/tokens';
 
 type Props = NativeStackScreenProps<AppStackParamList, 'GroupBalances'>;
 
@@ -150,11 +151,18 @@ export function GroupBalancesScreen({ navigation, route }: Props) {
                     }
                     style={styles.memberRow}
                   >
-                    <Text style={styles.memberName}>
-                      {member.displayName}
-                      {member.isMe ? ' (bạn)' : ''}
-                    </Text>
-                    <Text style={[styles.memberBalance, { color: balColor }]}>
+                    <View style={styles.memberLeft}>
+                      <AvatarBadge
+                        name={member.displayName}
+                        size={30}
+                        highlight={member.isMe}
+                      />
+                      <Text style={styles.memberName}>
+                        {member.displayName}
+                        {member.isMe ? ' (bạn)' : ''}
+                      </Text>
+                    </View>
+                    <Text style={[styles.memberBalance, tabularNums, { color: balColor }]}>
                       {formatVnd(member.netBalanceVnd, { showSign: true })}
                     </Text>
                   </Pressable>
@@ -247,7 +255,7 @@ export function GroupBalancesScreen({ navigation, route }: Props) {
                         </Text>
                       </View>
                       <View style={styles.transferRightCol}>
-                        <Text style={styles.transferAmount}>
+                        <Text style={[styles.transferAmount, tabularNums]}>
                           {formatVnd(transfer.amountVnd)}
                         </Text>
                         {canRemind ? (
@@ -307,14 +315,24 @@ const styles = StyleSheet.create({
   card: {
     backgroundColor: colors.white,
     borderRadius: radii.card,
+    borderWidth: 1,
+    borderColor: colors.line,
     paddingHorizontal: 16,
     paddingVertical: 4,
+    ...shadows.card,
   },
   memberRow: {
-    minHeight: 48,
+    minHeight: 54,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 10,
+  },
+  memberLeft: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
   },
   memberName: {
     fontFamily: fonts.medium,
@@ -327,7 +345,7 @@ const styles = StyleSheet.create({
   },
   divider: {
     height: 1,
-    backgroundColor: colors.line,
+    backgroundColor: colors.divider,
   },
   sectionBlock: {
     gap: 10,
@@ -342,20 +360,25 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   transferRow: {
-    minHeight: 54,
+    minHeight: 58,
     backgroundColor: colors.white,
-    borderRadius: radii.input,
+    borderRadius: radii.card,
+    borderWidth: 1,
+    borderColor: colors.line,
     paddingHorizontal: 16,
     paddingVertical: 12,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 12,
+    ...shadows.card,
   },
   pendingRow: {
     minHeight: 64,
-    backgroundColor: colors.lavender,
-    borderRadius: radii.input,
+    backgroundColor: colors.butter,
+    borderRadius: radii.card,
+    borderWidth: 1,
+    borderColor: 'rgba(122, 86, 18, 0.16)',
     paddingHorizontal: 16,
     paddingVertical: 12,
     flexDirection: 'row',
@@ -370,12 +393,12 @@ const styles = StyleSheet.create({
   pendingTitle: {
     fontFamily: fonts.semiBold,
     fontSize: 13,
-    color: colors.purple,
+    color: colors.butterInk,
   },
   pendingSub: {
     fontFamily: fonts.regular,
     fontSize: 11,
-    color: colors.purple,
+    color: colors.butterInk,
   },
   pendingRight: {
     flexDirection: 'row',

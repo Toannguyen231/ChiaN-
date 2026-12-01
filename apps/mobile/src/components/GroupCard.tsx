@@ -20,7 +20,7 @@ export const GROUP_CATEGORY_META: Record<
   TRAVEL: { label: 'Chuyến đi', badgeBg: colors.lavender, Icon: IconTrip },
   FOOD: { label: 'Ăn uống', badgeBg: colors.peach, Icon: IconFood },
   HOUSEHOLD: { label: 'Nhà chung', badgeBg: colors.lime, Icon: IconHome },
-  OTHER: { label: 'Nhóm khác', badgeBg: colors.paper, Icon: IconReceipt },
+  OTHER: { label: 'Nhóm khác', badgeBg: colors.surfaceSubtle, Icon: IconReceipt },
 };
 
 export interface GroupCardProps {
@@ -42,14 +42,21 @@ export function GroupCard({
       ? `${meta.label} · ${group.memberCount} thành viên`
       : `${group.memberCount} thành viên · ${group.expenseCount} khoản chi`;
 
-  let balanceText = 'Đã cân bằng, vui nha!';
-  let balanceColor: string = colors.forest;
+  let balanceText = 'Cân bằng';
+  let balanceHint: string | null = null;
+  let pillBg: string = colors.surfaceSubtle;
+  let balanceColor: string = colors.muted;
+
   if (group.myBalanceVnd < 0) {
-    balanceText = `Bạn cần trả ${formatVnd(Math.abs(group.myBalanceVnd))}`;
+    balanceText = `-${formatVnd(Math.abs(group.myBalanceVnd))}`;
+    balanceHint = 'Cần trả';
+    pillBg = colors.oweSurface;
     balanceColor = colors.coral;
   } else if (group.myBalanceVnd > 0) {
-    balanceText = `Bạn được nhận ${formatVnd(group.myBalanceVnd)}`;
-    balanceColor = colors.forest;
+    balanceText = `+${formatVnd(group.myBalanceVnd)}`;
+    balanceHint = 'Được nhận';
+    pillBg = colors.positiveSurface;
+    balanceColor = colors.positive;
   }
 
   return (
@@ -60,8 +67,9 @@ export function GroupCard({
       style={styles.card}
     >
       <View style={[styles.badge, { backgroundColor: meta.badgeBg }]}>
-        <Icon width={24} height={24} />
+        <Icon width={22} height={22} />
       </View>
+
       <View style={styles.contentCol}>
         <Text style={styles.title} numberOfLines={1}>
           {group.name}
@@ -69,57 +77,87 @@ export function GroupCard({
         <Text style={styles.subtitle} numberOfLines={1}>
           {subtitle}
         </Text>
-        <Text style={[styles.balance, tabularNums, { color: balanceColor }]} numberOfLines={1}>
-          {balanceText}
-        </Text>
       </View>
-      <IconChevron width={20} height={20} />
+
+      <View style={styles.rightCol}>
+        <View style={[styles.balancePill, { backgroundColor: pillBg }]}>
+          <Text
+            style={[styles.balanceText, tabularNums, { color: balanceColor }]}
+            numberOfLines={1}
+          >
+            {balanceText}
+          </Text>
+        </View>
+        {balanceHint ? (
+          <Text style={[styles.balanceHint, { color: balanceColor }]} numberOfLines={1}>
+            {balanceHint}
+          </Text>
+        ) : null}
+      </View>
+
+      <IconChevron width={16} height={16} />
     </ScalePressable>
   );
 }
 
 const styles = StyleSheet.create({
   card: {
-    minHeight: 100,
+    minHeight: 84,
     backgroundColor: colors.white,
-    borderRadius: radii.featureCard,
+    borderRadius: radii.card,
     borderWidth: 1,
     borderColor: colors.line,
-    paddingHorizontal: 16,
-    paddingVertical: 15,
+    paddingHorizontal: 14,
+    paddingVertical: 14,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 14,
+    gap: 12,
     ...shadows.card,
   },
   badge: {
-    width: 48,
-    height: 48,
-    borderRadius: 16,
+    width: 46,
+    height: 46,
+    borderRadius: 15,
     alignItems: 'center',
     justifyContent: 'center',
-    alignSelf: 'flex-start',
   },
   contentCol: {
     flex: 1,
-    gap: 4,
+    minWidth: 0,
+    gap: 3,
   },
   title: {
     fontFamily: fonts.semiBold,
     fontSize: 15,
-    lineHeight: 22,
+    lineHeight: 21,
     color: colors.ink,
   },
   subtitle: {
     fontFamily: fonts.regular,
-    fontSize: 11,
-    lineHeight: 16,
-    color: colors.muted,
-  },
-  balance: {
-    fontFamily: fonts.semiBold,
     fontSize: 12,
     lineHeight: 17,
-    marginTop: 4,
+    color: colors.muted,
+  },
+  rightCol: {
+    alignItems: 'flex-end',
+    justifyContent: 'center',
+    flexShrink: 0,
+    gap: 2,
+  },
+  balancePill: {
+    borderRadius: radii.pill,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  balanceText: {
+    fontFamily: fonts.bold,
+    fontSize: 12,
+    lineHeight: 16,
+  },
+  balanceHint: {
+    fontFamily: fonts.medium,
+    fontSize: 10,
+    lineHeight: 13,
+    paddingRight: 2,
   },
 });

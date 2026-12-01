@@ -10,6 +10,7 @@ import IconStay from '../../../assets/figma/icon-expense-stay.svg';
 import IconTransport from '../../../assets/figma/icon-taxi.svg';
 import {
   AppHeader,
+  AvatarBadge,
   ChiaNeButton,
   ConfirmDialog,
   IconTrash,
@@ -19,7 +20,7 @@ import {
 import type { AppStackParamList } from '../../navigation/types';
 import { ApiClientError, receiptImageSource } from '../../services/apiClient';
 import { expensesApi, type ExpenseDetailResponse } from '../../services/expensesApi';
-import { colors, fonts, radii } from '../../theme/tokens';
+import { colors, fonts, radii, shadows, tabularNums } from '../../theme/tokens';
 
 type Props = NativeStackScreenProps<AppStackParamList, 'ExpenseDetails'>;
 
@@ -166,14 +167,16 @@ export function ExpenseDetailsScreen({ navigation, route }: Props) {
               <CategoryIcon width={24} height={24} />
             </View>
             <Text style={styles.title}>{expense.title}</Text>
-            <Text style={styles.amount}>{formatVnd(expense.amountVnd)}</Text>
+            <Text style={[styles.amount, tabularNums]}>
+              {formatVnd(expense.amountVnd)}
+            </Text>
             <Text style={styles.meta}>
-              {`${expense.isPaidFromPot ? '🐷 Quỹ chung đã chi' : `${expense.paidByName} đã trả`} · ${formatDateDdMmYyyy(expense.expenseDate)}`}
+              {`${expense.isPaidFromPot ? 'Quỹ chung đã chi' : `${expense.paidByName} đã trả`} · ${formatDateDdMmYyyy(expense.expenseDate)}`}
             </Text>
             {expense.isPaidFromPot ? (
               <View style={styles.potBadge}>
                 <Text style={styles.potBadgeText}>
-                  🐷 Trừ từ quỹ chung nhóm · Không tính nợ cá nhân
+                  Trừ từ quỹ chung nhóm · Không tính nợ cá nhân
                 </Text>
               </View>
             ) : null}
@@ -184,7 +187,7 @@ export function ExpenseDetailsScreen({ navigation, route }: Props) {
             ) : null}
             {expense.receiptImageUrl ? (
               <View style={styles.receiptContainer}>
-                <Text style={styles.receiptHeading}>🧾 Hóa đơn đính kèm</Text>
+                <Text style={styles.receiptHeading}>Hóa đơn đính kèm</Text>
                 {expense.receiptImageUrl.startsWith('/api/v1/uploads/') || expense.receiptImageUrl.startsWith('http') ||
                 expense.receiptImageUrl.startsWith('data:image') ||
                 expense.receiptImageUrl.startsWith('file:') ? (
@@ -215,12 +218,19 @@ export function ExpenseDetailsScreen({ navigation, route }: Props) {
               <React.Fragment key={split.id}>
                 {index > 0 ? <View style={styles.divider} /> : null}
                 <View style={styles.splitRow}>
-                  <Text style={styles.splitName}>
-                    {split.memberName}
-                    {split.isMe ? ' (bạn)' : ''}
-                    {split.isPayer ? ' · người trả' : ''}
-                  </Text>
-                  <Text style={styles.splitAmount}>
+                  <View style={styles.splitPerson}>
+                    <AvatarBadge
+                      name={split.memberName}
+                      size={30}
+                      highlight={split.isMe}
+                    />
+                    <Text style={styles.splitName}>
+                      {split.memberName}
+                      {split.isMe ? ' (bạn)' : ''}
+                      {split.isPayer ? ' · người trả' : ''}
+                    </Text>
+                  </View>
+                  <Text style={[styles.splitAmount, tabularNums]}>
                     {formatVnd(split.amountVnd)}
                   </Text>
                 </View>
@@ -229,7 +239,9 @@ export function ExpenseDetailsScreen({ navigation, route }: Props) {
           </View>
 
           <View style={styles.auditCard}>
-            <IconReceipt width={22} height={22} />
+            <View style={styles.auditBadge}>
+              <IconReceipt width={20} height={20} />
+            </View>
             <View style={styles.auditTextCol}>
               <Text style={styles.auditTitle}>{splitLabel}</Text>
               <Text style={styles.auditSub}>
@@ -293,10 +305,13 @@ const styles = StyleSheet.create({
   },
   receiptCard: {
     backgroundColor: colors.white,
-    borderRadius: radii.card,
+    borderRadius: radii.heroCard,
+    borderWidth: 1,
+    borderColor: colors.line,
     padding: 20,
     alignItems: 'center',
     gap: 8,
+    ...shadows.card,
   },
   badge: {
     width: 54,
@@ -416,14 +431,23 @@ const styles = StyleSheet.create({
   splitsCard: {
     backgroundColor: colors.white,
     borderRadius: radii.card,
-    paddingHorizontal: 18,
-    paddingVertical: 6,
+    borderWidth: 1,
+    borderColor: colors.line,
+    paddingHorizontal: 16,
+    paddingVertical: 4,
+    ...shadows.card,
   },
   splitRow: {
-    minHeight: 52,
+    minHeight: 54,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 10,
+  },
+  splitPerson: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 10,
   },
   splitName: {
@@ -433,35 +457,46 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   splitAmount: {
-    fontFamily: fonts.semiBold,
+    fontFamily: fonts.bold,
     fontSize: 13,
-    color: colors.ink,
+    color: colors.forest,
   },
   divider: {
     height: 1,
-    backgroundColor: colors.line,
+    backgroundColor: colors.divider,
   },
   auditCard: {
-    backgroundColor: colors.lavender,
+    backgroundColor: colors.white,
     borderRadius: radii.card,
-    padding: 16,
+    borderWidth: 1,
+    borderColor: colors.line,
+    padding: 15,
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 14,
+    alignItems: 'center',
+    gap: 12,
+    ...shadows.card,
+  },
+  auditBadge: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    backgroundColor: colors.surfaceSubtle,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   auditTextCol: {
     flex: 1,
-    gap: 4,
+    gap: 3,
   },
   auditTitle: {
     fontFamily: fonts.semiBold,
     fontSize: 13,
-    color: colors.purple,
+    color: colors.ink,
   },
   auditSub: {
     fontFamily: fonts.regular,
     fontSize: 11,
     lineHeight: 17,
-    color: colors.purple,
+    color: colors.muted,
   },
 });

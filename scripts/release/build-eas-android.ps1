@@ -1,4 +1,4 @@
-param(
+﻿param(
   [Parameter(Mandatory = $true)]
   [string]$ApiUrl,
   [ValidateSet('all', 'preview', 'production')]
@@ -23,9 +23,19 @@ if ($parsed.Scheme -ne 'https' -or $parsed.AbsolutePath -ne '/' -or -not [string
   exit 1
 }
 
-Write-Host "1/4. Kiểm tra máy chủ API tại $cleanUrl/health ..." -ForegroundColor Cyan
-$health = Invoke-RestMethod -Uri "$cleanUrl/health" -Method Get -TimeoutSec 30
-if ($health.status -ne 'ok') {
+Write-Host "1/4. Kiểm tra máy chủ API tại $cleanUrl/health (hỗ trợ chờ thức dậy) ..." -ForegroundColor Cyan
+$health = $null
+for ($attempt = 1; $attempt -le 3; $attempt++) {
+  try {
+    $health = Invoke-RestMethod -Uri "$cleanUrl/health" -Method Get -TimeoutSec 45
+    if ($health.status -eq 'ok') { break }
+  } catch {
+    if ($attempt -eq 3) { throw }
+    Write-Host "   -> Máy chủ đang khởi động, thử lại lần $($attempt + 1)/3..." -ForegroundColor Yellow
+    Start-Sleep -Seconds 3
+  }
+}
+if (-not $health -or $health.status -ne 'ok') {
   Write-Error "Endpoint /health không trả về status=ok. Phản hồi: $($health | ConvertTo-Json -Compress)"
   exit 1
 }
@@ -52,13 +62,13 @@ try {
 
   if ($Profile -eq 'all' -or $Profile -eq 'preview') {
     Write-Host '4a/4. Đang chạy EAS Build Android (preview -> .apk cài trực tiếp) ...' -ForegroundColor Cyan
-    & eas build --platform android --profile preview
+    & eas build --platform android --profile preview --non-interactive
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
   }
 
   if ($Profile -eq 'all' -or $Profile -eq 'production') {
     Write-Host '4b/4. Đang chạy EAS Build Android (production -> .aab nộp Google Play) ...' -ForegroundColor Cyan
-    & eas build --platform android --profile production
+    & eas build --platform android --profile production --non-interactive
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
   }
 

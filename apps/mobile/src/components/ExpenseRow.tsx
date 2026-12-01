@@ -24,8 +24,8 @@ const CATEGORY_META: Record<
   FOOD: { badgeColor: colors.peach, Icon: IconFood },
   STAY: { badgeColor: colors.lavender, Icon: IconStay },
   TRANSPORT: { badgeColor: colors.lime, Icon: IconTransport },
-  COFFEE: { badgeColor: colors.peach, Icon: IconCoffee },
-  OTHER: { badgeColor: colors.paper, Icon: IconReceipt },
+  COFFEE: { badgeColor: colors.butter, Icon: IconCoffee },
+  OTHER: { badgeColor: colors.surfaceSubtle, Icon: IconReceipt },
 };
 
 export function ExpenseRow({
@@ -63,45 +63,46 @@ export function ExpenseRow({
 
 const styles = StyleSheet.create({
   row: {
-    minHeight: 74,
+    minHeight: 72,
     backgroundColor: colors.white,
     borderRadius: radii.row,
     borderWidth: 1,
-    borderColor: colors.line,
+    borderColor: colors.divider,
     paddingHorizontal: 14,
-    paddingVertical: 14,
+    paddingVertical: 13,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
     ...shadows.card,
   },
   badge: {
-    width: 44,
-    height: 44,
+    width: 42,
+    height: 42,
     borderRadius: radii.iconBadge,
     alignItems: 'center',
     justifyContent: 'center',
   },
   textCol: {
     flex: 1,
+    minWidth: 0,
     gap: 2,
   },
   title: {
     fontFamily: fonts.semiBold,
-    fontSize: 13,
-    lineHeight: 19,
+    fontSize: 14,
+    lineHeight: 20,
     color: colors.ink,
   },
   subtitle: {
     fontFamily: fonts.regular,
-    fontSize: 11,
-    lineHeight: 16,
+    fontSize: 12,
+    lineHeight: 17,
     color: colors.muted,
   },
   amount: {
-    fontFamily: fonts.semiBold,
-    fontSize: 12,
-    lineHeight: 18,
+    fontFamily: fonts.bold,
+    fontSize: 14,
+    lineHeight: 20,
     color: colors.ink,
   },
 });

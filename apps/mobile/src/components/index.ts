@@ -7,16 +7,25 @@ export { ConfirmDialog } from './ConfirmDialog';
 export { ExpenseRow } from './ExpenseRow';
 export { FriendshipMark } from './FriendshipMark';
 export { GroupCard, GROUP_CATEGORY_META } from './GroupCard';
+export { GroupQrSheet, type GroupQrSheetProps } from './GroupQrSheet';
 export {
   IconCalendar,
+  IconCamera,
   IconClock,
   IconEdit,
+  IconExpand,
+  IconFlash,
   IconGear,
   IconHelp,
+  IconImage,
   IconOffline,
+  IconQrCode,
+  IconQrScan,
   IconShare,
+  IconSparkles,
   IconTrash,
   IconUserPlus,
+  IconWallet,
 } from './Icons';
 export { InfoCard } from './InfoCard';
 export { InviteLinkModal } from './InviteLinkModal';

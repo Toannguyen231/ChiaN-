@@ -53,6 +53,8 @@ Cloudflare chặn các ứng dụng bên thứ 3 tự bật gói R2 lần đầu
 | `SUPPORT_EMAIL` | `ngoctoann06@gmail.com` *(hoặc email hỗ trợ thật của bạn)* | Hiển thị trên `/legal/privacy` & `/legal/delete-account`. Phải trùng email trên Play Console. |
 | `REVIEWER_DEMO_PHONE` | `09xxxxxxxx` *(1 SĐT VN riêng bạn kiểm soát)* | Dùng cho Google Reviewer đăng nhập (không gửi SMS thật). |
 | `REVIEWER_DEMO_OTP` | `846291` *(mã 6 chữ số bí mật bạn tự đặt)* | Điền cùng mã này vào Play Console ở Bước 5. |
+| `CLOSED_TEST_OTP` | *(Tùy chọn 6 chữ số, ví dụ `258036`)* | Cho phép 12–20 tester Closed Testing đăng nhập bằng SĐT riêng **0 đồng** khi chưa bật eSMS/Zalo ZNS. |
+| `CLOSED_TESTER_PHONES` | *(Tùy chọn, ví dụ `090111222,090222333`)* | Nếu điền, chỉ danh sách SĐT này dùng được `CLOSED_TEST_OTP`; để trống thì mọi SĐT đều dùng được khi chưa có key eSMS/Zalo ZNS. |
 | `OTP_PROVIDER` | `console` *(hoặc giữ `esms` / `zalo_zns` nếu đã có key)* | **Quan trọng:** Nếu chưa đăng ký eSMS/Zalo ZNS doanh nghiệp, hãy đổi thành `console` để test không bị lỗi 500. Khi mở cho người dùng đại trà mới bật `esms` + điền `ESMS_*`. |
 | `GEMINI_API_KEY` | Khóa Gemini API của bạn | Lấy trong file `apps/api/.env` ở máy bạn (hoặc tạo mới trên Google AI Studio) để bật quét hóa đơn AI. |
 | `S3_ENDPOINT` | `https://91bd3971cecde4ddc0794bff40e37f56.r2.cloudflarestorage.com` | Copy nguyên dòng này. |

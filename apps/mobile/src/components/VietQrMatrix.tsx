@@ -1,38 +1,45 @@
 import React, { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import QRCode from 'qrcode';
-import Svg, { Rect } from 'react-native-svg';
+import Svg, { Path, Rect } from 'react-native-svg';
 import IconBank from '../../assets/figma/icon-bank.svg';
 import { colors, radii } from '../theme/tokens';
 
 export interface VietQrMatrixProps {
   payload: string | null;
   size?: number;
+  fgColor?: string;
+  quietZone?: number;
 }
 
-export function VietQrMatrix({ payload, size = 204 }: VietQrMatrixProps) {
-  const cells = useMemo(() => {
+export function VietQrMatrix({
+  payload,
+  size = 204,
+  fgColor = colors.ink,
+  quietZone = 2,
+}: VietQrMatrixProps) {
+  const qrGeometry = useMemo(() => {
     if (!payload) {
       return null;
     }
     try {
       const qr = QRCode.create(payload, { errorCorrectionLevel: 'M' });
       const count = qr.modules.size;
-      const filled: Array<{ x: number; y: number }> = [];
+      const segments: string[] = [];
       for (let r = 0; r < count; r += 1) {
         for (let c = 0; c < count; c += 1) {
           if (qr.modules.get(r, c)) {
-            filled.push({ x: c, y: r });
+            segments.push(`M${c + quietZone} ${r + quietZone}h1.02v1.02h-1.02Z`);
           }
         }
       }
-      return { count, filled };
+      return { count, pathData: segments.join('') };
     } catch {
       return null;
     }
-  }, [payload]);
+  }, [payload, quietZone]);
 
-  if (!cells) {
+  if (!qrGeometry) {
     return (
       <View style={[styles.placeholder, { width: size, height: size }]}>
         <View style={[styles.corner, styles.topLeft]} />
@@ -45,8 +52,7 @@ export function VietQrMatrix({ payload, size = 204 }: VietQrMatrixProps) {
     );
   }
 
-  const quiet = 2;
-  const viewSize = cells.count + quiet * 2;
+  const viewSize = qrGeometry.count + quietZone * 2;
 
   return (
     <View style={[styles.qrWrap, { width: size, height: size }]}>
@@ -62,16 +68,9 @@ export function VietQrMatrix({ payload, size = 204 }: VietQrMatrixProps) {
           height={viewSize}
           fill={colors.white}
         />
-        {cells.filled.map((pt) => (
-          <Rect
-            key={`${pt.x}-${pt.y}`}
-            x={pt.x + quiet}
-            y={pt.y + quiet}
-            width={1.03}
-            height={1.03}
-            fill={colors.ink}
-          />
-        ))}
+        {qrGeometry.pathData ? (
+          <Path d={qrGeometry.pathData} fill={fgColor} />
+        ) : null}
       </Svg>
     </View>
   );

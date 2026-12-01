@@ -27,7 +27,7 @@ import {
 } from '@chiane/shared';
 import IconArrow from '../../../assets/figma/icon-arrow.svg';
 import IconChevron from '../../../assets/figma/icon-chevron.svg';
-import IconPlusLight from '../../../assets/figma/icon-plus-light.svg';
+import IconPlus from '../../../assets/figma/icon-plus.svg';
 import {
   AnimatedNumber,
   AnimatedSegmentedControl,
@@ -42,7 +42,9 @@ import {
   ExpenseRow,
   FadeSlideIn,
   GROUP_CATEGORY_META,
+  GroupQrSheet,
   IconGear,
+  IconQrCode,
   IconUserPlus,
   InfoCard,
   LuckyWheelModal,
@@ -119,6 +121,7 @@ export function GroupDetailsScreen({ navigation, route }: Props) {
   const [custodianPickerOpen, setCustodianPickerOpen] = useState(false);
   const [updatingCustodian, setUpdatingCustodian] = useState(false);
   const [refundQrTarget, setRefundQrTarget] = useState<GroupPotMemberSummaryDto | null>(null);
+  const [groupQrOpen, setGroupQrOpen] = useState(false);
 
   useEffect(() => {
     if (initialTab) {
@@ -432,20 +435,20 @@ export function GroupDetailsScreen({ navigation, route }: Props) {
   const myBalancePill = group
     ? group.myBalanceVnd > 0
       ? {
-          text: `Bạn được nhận ${formatVnd(group.myBalanceVnd)}`,
+          text: `Nhận +${formatVnd(group.myBalanceVnd)}`,
           bg: colors.lime,
           fg: colors.forest,
         }
       : group.myBalanceVnd < 0
         ? {
-            text: `Bạn cần trả ${formatVnd(Math.abs(group.myBalanceVnd))}`,
-            bg: colors.peach,
+            text: `Trả ${formatVnd(Math.abs(group.myBalanceVnd))}`,
+            bg: colors.oweSurface,
             fg: colors.coral,
           }
         : {
-            text: 'Đã cân bằng ✓',
-            bg: colors.white,
-            fg: colors.forest,
+            text: 'Đã cân bằng',
+            bg: colors.forestElevated,
+            fg: colors.lime,
           }
     : null;
 
@@ -875,7 +878,12 @@ export function GroupDetailsScreen({ navigation, route }: Props) {
         {!group.isArchived && group.myRole !== 'GUEST' ? (
           <View style={styles.memberActionsStack}>
             <ChiaNeButton
-              label="Mời bạn bè qua liên kết"
+              label="Hiện mã QR mời vào nhóm"
+              variant="primary"
+              onPress={() => setGroupQrOpen(true)}
+            />
+            <ChiaNeButton
+              label="Chia sẻ liên kết & tin nhắn mẫu"
               variant="secondary"
               onPress={() =>
                 navigation.navigate('InviteFriends', { groupId: group.id })
@@ -918,16 +926,30 @@ export function GroupDetailsScreen({ navigation, route }: Props) {
           onBack={navigation.canGoBack() ? () => navigation.goBack() : undefined}
           rightSlot={
             group && group.myRole !== 'GUEST' ? (
-              <Pressable
-                accessibilityLabel="Cài đặt nhóm"
-                hitSlop={8}
-                onPress={() =>
-                  navigation.navigate('GroupSettings', { groupId: group.id })
-                }
-                style={styles.iconActionBtn}
-              >
-                <IconGear width={22} height={22} />
-              </Pressable>
+              <View style={styles.headerRightRow}>
+                {!group.isArchived ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Mã QR mời nhóm"
+                    hitSlop={6}
+                    onPress={() => setGroupQrOpen(true)}
+                    style={({ pressed }) => [styles.qrHeaderBtn, pressed && styles.pressed]}
+                  >
+                    <IconQrCode width={18} height={18} color={colors.forest} />
+                  </Pressable>
+                ) : null}
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Cài đặt nhóm"
+                  hitSlop={6}
+                  onPress={() =>
+                    navigation.navigate('GroupSettings', { groupId: group.id })
+                  }
+                  style={({ pressed }) => [styles.iconActionBtn, pressed && styles.pressed]}
+                >
+                  <IconGear width={21} height={21} />
+                </Pressable>
+              </View>
             ) : undefined
           }
         />
@@ -960,7 +982,7 @@ export function GroupDetailsScreen({ navigation, route }: Props) {
               <View style={styles.justCreatedBanner}>
                 <View style={styles.justCreatedTop}>
                   <Text style={styles.justCreatedTitle}>
-                    🎉 Nhóm sẵn sàng! Mời bạn bè vào cùng chia nhé
+                    Nhóm sẵn sàng — mời hội bạn vào ngay
                   </Text>
                   <Pressable
                     hitSlop={8}
@@ -971,20 +993,27 @@ export function GroupDetailsScreen({ navigation, route }: Props) {
                 </View>
                 <View style={styles.justCreatedActions}>
                   <ScalePressable
+                    onPress={() => setGroupQrOpen(true)}
+                    scaleTo={0.96}
+                    style={styles.justCreatedShareBtn}
+                  >
+                    <Text style={styles.justCreatedShareText}>Mã QR nhóm</Text>
+                  </ScalePressable>
+                  <ScalePressable
                     onPress={() => void handleCopyInvite()}
                     scaleTo={0.96}
                     style={styles.justCreatedCopyBtn}
                   >
-                    <Text style={styles.justCreatedCopyText}>📋 Sao chép link</Text>
+                    <Text style={styles.justCreatedCopyText}>Chép link</Text>
                   </ScalePressable>
                   <ScalePressable
                     onPress={() =>
                       navigation.navigate('InviteFriends', { groupId: group.id })
                     }
                     scaleTo={0.96}
-                    style={styles.justCreatedShareBtn}
+                    style={styles.justCreatedCopyBtn}
                   >
-                    <Text style={styles.justCreatedShareText}>Mời qua Zalo ›</Text>
+                    <Text style={styles.justCreatedCopyText}>Gửi Zalo</Text>
                   </ScalePressable>
                 </View>
               </View>
@@ -1039,14 +1068,19 @@ export function GroupDetailsScreen({ navigation, route }: Props) {
               {activeTab === 'EXPENSES' ? (
                 <View style={styles.emptyWrap}>
                   <View style={styles.emptyHeroCard}>
-                    <View style={styles.emptyIconBox}>
-                      <CategoryIcon width={46} height={46} />
+                    <View
+                      style={[
+                        styles.emptyIconBox,
+                        { backgroundColor: categoryMeta.badgeBg },
+                      ]}
+                    >
+                      <CategoryIcon width={36} height={36} />
                     </View>
                     <Text style={styles.emptyHeading}>
                       {`${group.name},\nchi tiêu cũng chung.`}
                     </Text>
                     <Text style={styles.emptySub}>
-                      Chưa có khoản chi nào. Ghi khoản chi đầu tiên để cả hội cùng theo dõi rõ ràng nhé.
+                      Chưa có khoản chi nào. Ghi khoản chi đầu tiên hoặc đưa mã QR cho bạn bè quét vào nhóm.
                     </Text>
                   </View>
 
@@ -1056,7 +1090,7 @@ export function GroupDetailsScreen({ navigation, route }: Props) {
                   {!group.isArchived ? (
                     <View style={styles.emptyActions}>
                       <ChiaNeButton
-                        label="+  Thêm khoản chi đầu tiên"
+                        label="+ Thêm khoản chi đầu tiên"
                         variant="primary"
                         onPress={() =>
                           navigation.navigate('AddExpense', { groupId: group.id })
@@ -1064,11 +1098,9 @@ export function GroupDetailsScreen({ navigation, route }: Props) {
                       />
                       {group.myRole !== 'GUEST' ? (
                         <ChiaNeButton
-                          label="Mời bạn bè vào nhóm"
+                          label="Hiện mã QR mời bạn bè"
                           variant="secondary"
-                          onPress={() =>
-                            navigation.navigate('InviteFriends', { groupId: group.id })
-                          }
+                          onPress={() => setGroupQrOpen(true)}
                         />
                       ) : null}
                     </View>
@@ -1114,7 +1146,7 @@ export function GroupDetailsScreen({ navigation, route }: Props) {
 
                   <View style={styles.summaryBottomRow}>
                     <View style={styles.summaryAmountCol}>
-                      <Text style={styles.summaryLabel}>Cả nhóm đã chi</Text>
+                      <Text style={styles.summaryLabel}>TỔNG CHI TIÊU NHÓM</Text>
                       <AnimatedNumber
                         value={group.totalSpentVnd}
                         style={styles.summaryAmount}
@@ -1127,10 +1159,11 @@ export function GroupDetailsScreen({ navigation, route }: Props) {
                         onPress={() =>
                           navigation.navigate('AddExpense', { groupId: group.id })
                         }
-                        scaleTo={0.92}
+                        scaleTo={0.94}
                         style={styles.addFab}
                       >
-                        <IconPlusLight width={24} height={24} />
+                        <IconPlus width={17} height={17} />
+                        <Text style={styles.addFabText}>Ghi chi</Text>
                       </ScalePressable>
                     ) : null}
                   </View>
@@ -1823,6 +1856,28 @@ export function GroupDetailsScreen({ navigation, route }: Props) {
         onClose={() => setRecapOpen(false)}
       />
 
+      {group ? (
+        <GroupQrSheet
+          visible={groupQrOpen}
+          onClose={() => setGroupQrOpen(false)}
+          groupName={group.name}
+          category={group.category}
+          memberCount={group.memberCount}
+          inviteCode={group.inviteCode}
+          inviteLink={group.inviteLink}
+          onOpenFullInvite={() => {
+            setGroupQrOpen(false);
+            const go = () =>
+              navigation.navigate('InviteFriends', { groupId: group.id });
+            if (Platform.OS === 'ios') {
+              setTimeout(go, 220);
+            } else {
+              go();
+            }
+          }}
+        />
+      ) : null}
+
       <ConfirmDialog
         visible={leaveGuestConfirmOpen}
         title="Thoát chế độ Khách?"
@@ -1841,9 +1896,25 @@ export function GroupDetailsScreen({ navigation, route }: Props) {
 }
 
 const styles = StyleSheet.create({
+  headerRightRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  qrHeaderBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    backgroundColor: colors.surfaceSubtle,
+    borderWidth: 1,
+    borderColor: colors.line,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   iconActionBtn: {
     width: 38,
-    height: sizes.minTouchTarget,
+    height: 38,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1975,11 +2046,11 @@ const styles = StyleSheet.create({
   },
   summaryCard: {
     minHeight: 136,
-    backgroundColor: colors.lavender,
+    backgroundColor: colors.forest,
     borderRadius: radii.heroCard,
-    padding: 18,
+    padding: 20,
     justifyContent: 'space-between',
-    ...shadows.card,
+    ...shadows.hero,
   },
   summaryTopRow: {
     flexDirection: 'row',
@@ -1990,7 +2061,7 @@ const styles = StyleSheet.create({
   summaryMeta: {
     fontFamily: fonts.medium,
     fontSize: 11,
-    color: colors.purple,
+    color: colors.onForestLabel,
     flexShrink: 1,
   },
   myBalPill: {
@@ -2006,6 +2077,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-end',
     justifyContent: 'space-between',
+    gap: 12,
     marginTop: 14,
   },
   summaryAmountCol: {
@@ -2013,24 +2085,32 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   summaryLabel: {
-    fontFamily: fonts.regular,
-    fontSize: 12,
-    color: colors.purple,
+    fontFamily: fonts.semiBold,
+    fontSize: 10,
+    letterSpacing: 0.5,
+    color: colors.onForestLabel,
   },
   summaryAmount: {
-    fontFamily: fonts.bold,
-    fontSize: 29,
+    fontFamily: fonts.extraBold,
+    fontSize: 30,
     lineHeight: 38,
-    color: colors.forest,
+    color: colors.white,
   },
   addFab: {
-    width: 48,
-    height: 48,
-    borderRadius: 16,
-    backgroundColor: colors.forest,
+    height: 44,
+    paddingHorizontal: 14,
+    borderRadius: 14,
+    backgroundColor: colors.lime,
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 6,
     ...shadows.card,
+  },
+  addFabText: {
+    fontFamily: fonts.bold,
+    fontSize: 13,
+    color: colors.forest,
   },
   utilityBarRow: {
     flexDirection: 'row',
@@ -2106,35 +2186,37 @@ const styles = StyleSheet.create({
     gap: 14,
   },
   emptyHeroCard: {
-    backgroundColor: colors.lavender,
+    backgroundColor: colors.white,
     borderRadius: radii.heroCard,
+    borderWidth: 1,
+    borderColor: colors.line,
     padding: 22,
     alignItems: 'center',
-    gap: 12,
-    minHeight: 240,
+    gap: 10,
+    minHeight: 220,
     justifyContent: 'center',
+    ...shadows.card,
   },
   emptyIconBox: {
-    width: 84,
-    height: 84,
-    borderRadius: 24,
-    backgroundColor: colors.white,
+    width: 72,
+    height: 72,
+    borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 4,
   },
   emptyHeading: {
     fontFamily: fonts.bold,
-    fontSize: 22,
-    lineHeight: 31,
-    color: colors.purple,
+    fontSize: 21,
+    lineHeight: 29,
+    color: colors.ink,
     textAlign: 'center',
   },
   emptySub: {
     fontFamily: fonts.regular,
     fontSize: 13,
     lineHeight: 19,
-    color: colors.purple,
+    color: colors.muted,
     textAlign: 'center',
   },
   emptyActions: {

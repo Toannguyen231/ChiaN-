@@ -1,17 +1,25 @@
 import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import IconBell from '../../../assets/figma/icon-bell.svg';
 import {
   AppHeader,
   ChiaNeButton,
   InfoCard,
+  ScalePressable,
   ScreenContainer,
+  showToast,
 } from '../../components';
 import type { AppStackParamList } from '../../navigation/types';
 import { ApiClientError } from '../../services/apiClient';
 import { authApi } from '../../services/authApi';
+import {
+  sendLockScreenTestNotification,
+  syncDevicePushToken,
+  type PushRegistrationState,
+} from '../../services/pushNotifications';
 import { useAuthStore } from '../../store/authStore';
-import { colors, fonts, radii } from '../../theme/tokens';
+import { colors, fonts, radii, shadows } from '../../theme/tokens';
 
 type Props = NativeStackScreenProps<AppStackParamList, 'NotificationPreferences'>;
 
@@ -29,14 +37,22 @@ export function NotificationPreferencesScreen({ navigation }: Props) {
   const [errorText, setErrorText] = useState<string | null>(null);
   const [savedNotice, setSavedNotice] = useState(false);
   const [hasPushToken, setHasPushToken] = useState<boolean | null>(null);
+  const [pushState, setPushState] = useState<PushRegistrationState | null>(null);
+  const [pushDetail, setPushDetail] = useState<string | null>(null);
   const [pushActionBusy, setPushActionBusy] = useState(false);
+  const [testingLockScreen, setTestingLockScreen] = useState(false);
 
   useEffect(() => {
     let active = true;
     authApi
       .getPushTokenStatus()
       .then((res) => {
-        if (active) setHasPushToken(res.registered);
+        if (active) {
+          setHasPushToken(res.registered);
+          if (res.registered) {
+            setPushState('registered');
+          }
+        }
       })
       .catch(() => {
         if (active) setHasPushToken(false);
@@ -46,11 +62,46 @@ export function NotificationPreferencesScreen({ navigation }: Props) {
     };
   }, []);
 
+  const handleSyncPushToken = async () => {
+    setPushActionBusy(true);
+    setErrorText(null);
+    try {
+      const res = await syncDevicePushToken({ promptPermission: true });
+      setPushState(res.state);
+      setPushDetail(res.detail ?? null);
+      if (res.state === 'registered') {
+        setHasPushToken(true);
+        showToast('Đã kết nối thông báo đẩy cho thiết bị này!');
+      } else if (res.detail) {
+        showToast({ message: res.detail, tone: 'info', durationMs: 3600 });
+      }
+    } finally {
+      setPushActionBusy(false);
+    }
+  };
+
+  const handleSendLockScreenTest = async () => {
+    setTestingLockScreen(true);
+    setErrorText(null);
+    try {
+      const res = await sendLockScreenTestNotification();
+      showToast({
+        message: res.message,
+        tone: res.ok ? 'success' : 'warning',
+        durationMs: 4000,
+      });
+    } finally {
+      setTestingLockScreen(false);
+    }
+  };
+
   const handleClearPushToken = async () => {
     setPushActionBusy(true);
     try {
       await authApi.registerPushToken(null);
       setHasPushToken(false);
+      setPushState(null);
+      setPushDetail(null);
     } catch (err) {
       setErrorText(
         err instanceof ApiClientError
@@ -80,6 +131,31 @@ export function NotificationPreferencesScreen({ navigation }: Props) {
       setSaving(false);
     }
   };
+
+  const badgeMeta =
+    hasPushToken || pushState === 'registered'
+      ? {
+          text: 'Đã kết nối thiết bị',
+          bg: colors.positiveSurface,
+          fg: colors.positive,
+        }
+      : pushState === 'denied'
+        ? {
+            text: 'Chưa cấp quyền OS',
+            bg: colors.oweSurface,
+            fg: colors.coral,
+          }
+        : pushState === 'expo_go_limited' || pushState === 'fcm_pending'
+          ? {
+              text: 'Thông báo cục bộ OK',
+              bg: colors.butter,
+              fg: colors.butterInk,
+            }
+          : {
+              text: hasPushToken === null ? 'Đang kiểm tra...' : 'Chưa kết nối',
+              bg: colors.surfaceSubtle,
+              fg: colors.muted,
+            };
 
   return (
     <ScreenContainer
@@ -154,30 +230,54 @@ export function NotificationPreferencesScreen({ navigation }: Props) {
 
         <View style={styles.pushCard}>
           <View style={styles.pushHeaderRow}>
-            <Text style={styles.rowTitle}>Thông báo đẩy (Push Notification)</Text>
-            <View
-              style={[
-                styles.pushBadge,
-                hasPushToken ? styles.pushBadgeActive : styles.pushBadgeIdle,
-              ]}
-            >
-              <Text
-                style={[
-                  styles.pushBadgeText,
-                  hasPushToken ? styles.pushBadgeTextActive : styles.pushBadgeTextIdle,
-                ]}
-              >
-                {hasPushToken === null
-                  ? 'Đang kiểm tra...'
-                  : hasPushToken
-                    ? 'Đã kết nối thiết bị'
-                    : 'Sẵn sàng (chờ EAS build)'}
+            <View style={styles.pushTitleRow}>
+              <View style={styles.pushIconBox}>
+                <IconBell width={18} height={18} />
+              </View>
+              <Text style={styles.rowTitle}>Thông báo màn hình khóa</Text>
+            </View>
+            <View style={[styles.pushBadge, { backgroundColor: badgeMeta.bg }]}>
+              <Text style={[styles.pushBadgeText, { color: badgeMeta.fg }]}>
+                {badgeMeta.text}
               </Text>
             </View>
           </View>
+
           <Text style={styles.rowSub}>
-            Backend đã kích hoạt Expo Push API cho chi tiêu mới, xác nhận chuyển khoản và nhắc nhẹ. Thông báo đẩy nền sẽ tự động đăng ký token thiết bị trên bản cài đặt .apk / TestFlight (EAS Build + FCM/APNs).
+            {pushDetail ??
+              'ChiaNè hỗ trợ đổ chuông và hiện thông báo ngay ngoài màn hình khóa khi có chi tiêu mới, xác nhận chuyển khoản hoặc lời nhắc nhẹ.'}
           </Text>
+
+          <View style={styles.pushActionsCol}>
+            <ScalePressable
+              accessibilityRole="button"
+              disabled={pushActionBusy}
+              onPress={() => void handleSyncPushToken()}
+              scaleTo={0.98}
+              style={styles.syncPushBtn}
+            >
+              <Text style={styles.syncPushBtnText}>
+                {pushActionBusy
+                  ? 'Đang kết nối thiết bị...'
+                  : 'Đồng bộ thông báo trên máy này'}
+              </Text>
+            </ScalePressable>
+
+            <ScalePressable
+              accessibilityRole="button"
+              disabled={testingLockScreen}
+              onPress={() => void handleSendLockScreenTest()}
+              scaleTo={0.98}
+              style={styles.testNotifBtn}
+            >
+              <Text style={styles.testNotifBtnText}>
+                {testingLockScreen
+                  ? 'Đang gửi thử...'
+                  : 'Gửi thử thông báo màn hình khóa (3 giây)'}
+              </Text>
+            </ScalePressable>
+          </View>
+
           {hasPushToken ? (
             <Pressable
               accessibilityRole="button"
@@ -192,11 +292,11 @@ export function NotificationPreferencesScreen({ navigation }: Props) {
           ) : null}
         </View>
 
-        <InfoCard tone="lavender">
+        <View style={styles.noteCard}>
           <Text style={styles.noteText}>
             ChiaNè luôn giữ giới hạn tối đa 1 lời nhắc / người / 24 giờ để không làm phiền bạn bè.
           </Text>
-        </InfoCard>
+        </View>
       </View>
     </ScreenContainer>
   );
@@ -204,7 +304,7 @@ export function NotificationPreferencesScreen({ navigation }: Props) {
 
 const styles = StyleSheet.create({
   content: {
-    gap: 16,
+    gap: 14,
     paddingTop: 8,
   },
   savedText: {
@@ -220,8 +320,11 @@ const styles = StyleSheet.create({
   card: {
     backgroundColor: colors.white,
     borderRadius: radii.card,
-    paddingHorizontal: 18,
-    paddingVertical: 6,
+    borderWidth: 1,
+    borderColor: colors.line,
+    paddingHorizontal: 16,
+    paddingVertical: 4,
+    ...shadows.card,
   },
   row: {
     minHeight: 74,
@@ -243,25 +346,21 @@ const styles = StyleSheet.create({
   rowSub: {
     fontFamily: fonts.regular,
     fontSize: 12,
-    lineHeight: 17,
+    lineHeight: 18,
     color: colors.muted,
   },
   divider: {
     height: 1,
-    backgroundColor: colors.line,
-  },
-  noteText: {
-    fontFamily: fonts.regular,
-    fontSize: 12,
-    lineHeight: 18,
-    color: colors.purple,
+    backgroundColor: colors.divider,
   },
   pushCard: {
     backgroundColor: colors.white,
     borderRadius: radii.card,
-    paddingHorizontal: 18,
-    paddingVertical: 14,
-    gap: 8,
+    borderWidth: 1,
+    borderColor: colors.line,
+    padding: 16,
+    gap: 12,
+    ...shadows.card,
   },
   pushHeaderRow: {
     flexDirection: 'row',
@@ -270,34 +369,79 @@ const styles = StyleSheet.create({
     gap: 10,
     flexWrap: 'wrap',
   },
+  pushTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  pushIconBox: {
+    width: 34,
+    height: 34,
+    borderRadius: 11,
+    backgroundColor: colors.surfaceSubtle,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   pushBadge: {
     borderRadius: radii.pill,
     paddingHorizontal: 10,
     paddingVertical: 4,
   },
-  pushBadgeActive: {
-    backgroundColor: colors.lime,
-  },
-  pushBadgeIdle: {
-    backgroundColor: colors.paper,
-  },
   pushBadgeText: {
     fontFamily: fonts.bold,
     fontSize: 10,
   },
-  pushBadgeTextActive: {
-    color: colors.forest,
+  pushActionsCol: {
+    gap: 8,
   },
-  pushBadgeTextIdle: {
-    color: colors.muted,
+  syncPushBtn: {
+    minHeight: 44,
+    borderRadius: radii.button,
+    backgroundColor: colors.forest,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 14,
+  },
+  syncPushBtnText: {
+    fontFamily: fonts.semiBold,
+    fontSize: 13,
+    color: colors.lime,
+  },
+  testNotifBtn: {
+    minHeight: 44,
+    borderRadius: radii.button,
+    backgroundColor: colors.surfaceSubtle,
+    borderWidth: 1,
+    borderColor: colors.line,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 14,
+  },
+  testNotifBtnText: {
+    fontFamily: fonts.semiBold,
+    fontSize: 13,
+    color: colors.forest,
   },
   clearPushBtn: {
     alignSelf: 'flex-start',
-    paddingVertical: 6,
+    paddingVertical: 4,
   },
   clearPushBtnText: {
     fontFamily: fonts.semiBold,
     fontSize: 12,
     color: colors.coral,
+  },
+  noteCard: {
+    backgroundColor: colors.surfaceSubtle,
+    borderRadius: radii.card,
+    borderWidth: 1,
+    borderColor: colors.line,
+    padding: 14,
+  },
+  noteText: {
+    fontFamily: fonts.regular,
+    fontSize: 12,
+    lineHeight: 18,
+    color: colors.muted,
   },
 });

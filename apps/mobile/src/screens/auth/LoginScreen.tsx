@@ -1,25 +1,25 @@
 import React, { useState } from 'react';
-import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import {
   formatVnSubscriberInput,
   normalizeVnPhone,
 } from '@chiane/shared';
-import IconShieldPurple from '../../../assets/figma/icon-shield-purple.svg';
+import IconShield from '../../../assets/figma/icon-shield.svg';
 import {
   AppHeader,
   ChiaNeButton,
   ChiaNeChip,
   ChiaNeInput,
-  InfoCard,
+  IconQrScan,
   InviteLinkModal,
   ScreenContainer,
 } from '../../components';
 import type { AuthStackParamList } from '../../navigation/types';
 import { ApiClientError, getPublicWebUrl } from '../../services/apiClient';
 import { useAuthStore } from '../../store/authStore';
-import { colors, fonts, typography } from '../../theme/tokens';
+import { colors, fonts, radii, shadows, typography } from '../../theme/tokens';
 
 type Props = NativeStackScreenProps<AuthStackParamList, 'Login'>;
 
@@ -37,6 +37,15 @@ export function LoginScreen({ navigation }: Props) {
     setPhoneInput(formatVnSubscriberInput(text));
   };
 
+  const navigateAfterModal = (target: () => void) => {
+    setInviteModalVisible(false);
+    if (Platform.OS === 'ios') {
+      setTimeout(target, 220);
+    } else {
+      target();
+    }
+  };
+
   const handleRequestOtp = async () => {
     if (!normalized) {
       setErrorText('Số điện thoại Việt Nam chưa đúng (ví dụ 912 345 678).');
@@ -51,7 +60,6 @@ export function LoginScreen({ navigation }: Props) {
     } catch (err) {
       if (err instanceof ApiClientError) {
         if (err.code === 'OTP_COOLDOWN') {
-          // If cooldown is active for the same phone, allow moving straight to OTP screen
           navigation.navigate('OtpVerify', { phone: normalized });
           return;
         }
@@ -110,26 +118,24 @@ export function LoginScreen({ navigation }: Props) {
         />
 
         <View style={styles.countryChipWrap}>
-          <ChiaNeChip label="Việt Nam" />
+          <ChiaNeChip label="Việt Nam (+84)" active />
         </View>
       </View>
 
-      <InfoCard tone="lavender" style={styles.privacyCard}>
-        <View style={styles.privacyRow}>
-          <IconShieldPurple width={24} height={24} />
-          <View style={styles.privacyTextCol}>
-            <Text style={styles.privacyTitle}>Chỉ để kết nối bạn bè</Text>
-            <Text style={styles.privacyBody}>
-              {
-                'Số của bạn không hiển thị công khai\nvà không dùng cho quảng cáo.'
-              }
-            </Text>
-          </View>
+      <View style={styles.privacyCard}>
+        <View style={styles.privacyBadge}>
+          <IconShield width={20} height={20} />
         </View>
-      </InfoCard>
+        <View style={styles.privacyTextCol}>
+          <Text style={styles.privacyTitle}>Riêng tư & chỉ dành cho hội bạn</Text>
+          <Text style={styles.privacyBody}>
+            Số điện thoại chỉ dùng để đồng bộ nhóm của bạn, không hiển thị công khai và không quảng cáo.
+          </Text>
+        </View>
+      </View>
 
       <Text style={styles.termsText}>
-        {'Tiếp tục nghĩa là bạn đồng ý với\n'}
+        {'Tiếp tục nghĩa là bạn đồng ý với '}
         <Text
           accessibilityRole="link"
           style={styles.termsLink}
@@ -148,21 +154,36 @@ export function LoginScreen({ navigation }: Props) {
         {'.'}
       </Text>
 
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => setInviteModalVisible(true)}
-        style={({ pressed }) => [styles.inviteLinkBtn, pressed && styles.pressed]}
-      >
-        <Text style={styles.inviteLinkText}>Có liên kết mời từ bạn bè?</Text>
-      </Pressable>
+      <View style={styles.joinLinksRow}>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => navigation.navigate('ScanJoinQr')}
+          style={({ pressed }) => [styles.inviteActionBtn, pressed && styles.pressed]}
+        >
+          <IconQrScan width={16} height={16} color={colors.forest} />
+          <Text style={styles.inviteLinkText}>Quét mã QR nhóm</Text>
+        </Pressable>
+
+        <View style={styles.dotSep} />
+
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => setInviteModalVisible(true)}
+          style={({ pressed }) => [styles.inviteActionBtn, pressed && styles.pressed]}
+        >
+          <Text style={styles.inviteLinkText}>Nhập mã mời</Text>
+        </Pressable>
+      </View>
 
       <InviteLinkModal
         visible={inviteModalVisible}
         onClose={() => setInviteModalVisible(false)}
-        onSubmitCode={(inviteCode) => {
-          setInviteModalVisible(false);
-          navigation.navigate('GuestJoin', { inviteCode });
-        }}
+        onPressScanQr={() =>
+          navigateAfterModal(() => navigation.navigate('ScanJoinQr'))
+        }
+        onSubmitCode={(inviteCode) =>
+          navigateAfterModal(() => navigation.navigate('GuestJoin', { inviteCode }))
+        }
       />
     </ScreenContainer>
   );
@@ -175,43 +196,59 @@ const styles = StyleSheet.create({
   headline: {
     ...typography.heading,
     color: colors.forest,
-    marginBottom: 14,
+    marginBottom: 12,
   },
   subtitle: {
     ...typography.body,
     color: colors.muted,
-    marginBottom: 28,
+    marginBottom: 24,
   },
   fieldGroup: {
-    marginBottom: 28,
+    marginBottom: 24,
   },
   countryChipWrap: {
-    marginTop: 14,
+    marginTop: 12,
   },
   privacyCard: {
-    marginBottom: 28,
-  },
-  privacyRow: {
+    backgroundColor: colors.white,
+    borderRadius: radii.card,
+    borderWidth: 1,
+    borderColor: colors.line,
+    padding: 16,
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: 14,
+    gap: 12,
+    marginBottom: 22,
+    ...shadows.card,
+  },
+  privacyBadge: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    backgroundColor: colors.surfaceSubtle,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   privacyTextCol: {
     flex: 1,
-    gap: 4,
+    gap: 3,
   },
   privacyTitle: {
     fontFamily: fonts.semiBold,
     fontSize: 13,
     lineHeight: 19,
-    color: colors.purple,
+    color: colors.ink,
   },
   privacyBody: {
-    ...typography.caption,
-    color: colors.purple,
+    fontFamily: fonts.regular,
+    fontSize: 12,
+    lineHeight: 17,
+    color: colors.muted,
   },
   termsText: {
-    ...typography.caption,
+    fontFamily: fonts.regular,
+    fontSize: 12,
+    lineHeight: 18,
     color: colors.muted,
   },
   termsLink: {
@@ -219,19 +256,34 @@ const styles = StyleSheet.create({
     color: colors.forest,
     textDecorationLine: 'underline',
   },
-  inviteLinkBtn: {
-    marginTop: 18,
-    minHeight: 40,
+  joinLinksRow: {
+    marginTop: 22,
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 12,
+  },
+  inviteActionBtn: {
+    minHeight: 40,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingHorizontal: 8,
+  },
+  dotSep: {
+    width: 4,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: colors.line,
   },
   inviteLinkText: {
     fontFamily: fonts.semiBold,
     fontSize: 13,
     lineHeight: 18,
-    color: colors.purple,
+    color: colors.forest,
   },
   pressed: {
-    opacity: 0.75,
+    opacity: 0.72,
   },
 });

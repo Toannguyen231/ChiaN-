@@ -27,6 +27,7 @@ import IconCheckDark from '../../../assets/figma/icon-check-dark.svg';
 import IconChevron from '../../../assets/figma/icon-chevron.svg';
 import IconLink from '../../../assets/figma/icon-link.svg';
 import IconPlus from '../../../assets/figma/icon-plus.svg';
+import IconPlusLight from '../../../assets/figma/icon-plus-light.svg';
 import IconReceipt from '../../../assets/figma/icon-receipt.svg';
 import {
   AnimatedNumber,
@@ -39,6 +40,10 @@ import {
   GROUP_CATEGORY_META,
   IconClock,
   IconOffline,
+  IconQrScan,
+  IconSparkles,
+  IconUserPlus,
+  IconWallet,
   InviteLinkModal,
   ScalePressable,
   ScreenContainer,
@@ -56,7 +61,6 @@ import {
   fonts,
   radii,
   shadows,
-  sizes,
   tabularNums,
 } from '../../theme/tokens';
 
@@ -69,25 +73,21 @@ type PickerMode = 'EXPENSE' | 'SCAN_AI';
 
 const QUICK_GROUP_TEMPLATES: Array<{
   category: GroupCategory;
-  emoji: string;
   label: string;
   suggestedName: string;
 }> = [
   {
     category: 'FOOD',
-    emoji: '🍜',
     label: 'Ăn uống cùng hội',
     suggestedName: 'Ăn uống hội bạn',
   },
   {
     category: 'TRAVEL',
-    emoji: '✈️',
     label: 'Chuyến đi cuối tuần',
     suggestedName: 'Chuyến đi cuối tuần',
   },
   {
     category: 'HOUSEHOLD',
-    emoji: '🏠',
     label: 'Chi tiêu nhà chung',
     suggestedName: 'Nhà chung mình',
   },
@@ -139,6 +139,15 @@ export function DashboardScreen() {
   const [pickerMode, setPickerMode] = useState<PickerMode | null>(null);
   const [inviteModalVisible, setInviteModalVisible] = useState(false);
   const [bankBannerDismissed, setBankBannerDismissed] = useState(false);
+
+  const navigateAfterModal = (target: () => void) => {
+    setInviteModalVisible(false);
+    if (Platform.OS === 'ios') {
+      setTimeout(target, 220);
+    } else {
+      target();
+    }
+  };
 
   const loadData = useCallback(
     async (isRefresh = false) => {
@@ -305,7 +314,7 @@ export function DashboardScreen() {
       case 'SETTLEMENT_REPORTED':
       case 'SETTLEMENT_REJECTED':
         return (
-          <View style={[styles.actBadge, { backgroundColor: colors.peach }]}>
+          <View style={[styles.actBadge, { backgroundColor: colors.oweSurface }]}>
             <IconClock width={18} height={18} color={colors.coral} />
           </View>
         );
@@ -317,7 +326,7 @@ export function DashboardScreen() {
         );
       case 'REMINDER_SENT':
         return (
-          <View style={[styles.actBadge, { backgroundColor: colors.peach }]}>
+          <View style={[styles.actBadge, { backgroundColor: colors.butter }]}>
             <IconBell width={18} height={18} />
           </View>
         );
@@ -326,7 +335,7 @@ export function DashboardScreen() {
       case 'MEMBER_LEFT':
       case 'MEMBER_REMOVED':
         return (
-          <View style={[styles.actBadge, { backgroundColor: colors.sage }]}>
+          <View style={[styles.actBadge, { backgroundColor: colors.surfaceSubtle }]}>
             <IconLink width={18} height={18} />
           </View>
         );
@@ -342,19 +351,19 @@ export function DashboardScreen() {
   const heroStatusBadge =
     totalOwedToYouVnd === 0 && totalYouOweVnd === 0
       ? {
-          text: 'Đang cân bằng ✓',
-          bg: 'rgba(208, 244, 119, 0.2)',
+          text: 'Cân bằng',
+          bg: colors.forestElevated,
           color: colors.lime,
         }
       : netBalanceVnd >= 0
         ? {
-            text: `Tổng ròng +${formatVnd(netBalanceVnd)}`,
+            text: 'Đang dương',
             bg: colors.lime,
             color: colors.forest,
           }
         : {
-            text: `Cần trả ròng ${formatVnd(Math.abs(netBalanceVnd))}`,
-            bg: colors.peach,
+            text: 'Cần trả',
+            bg: colors.oweSurface,
             color: colors.coral,
           };
 
@@ -382,7 +391,7 @@ export function DashboardScreen() {
           <View style={styles.headerTextCol}>
             <Text style={styles.greetingSub}>{getTimeGreeting()},</Text>
             <Text style={styles.greetingName} numberOfLines={1}>
-              {extractFirstName(user?.displayName)} 👋
+              {extractFirstName(user?.displayName)}
             </Text>
           </View>
         </ScalePressable>
@@ -395,7 +404,7 @@ export function DashboardScreen() {
           scaleTo={0.93}
           style={styles.bellButton}
         >
-          <IconBell width={22} height={22} />
+          <IconBell width={21} height={21} />
           {pendingConfirmationsCount > 0 ? (
             <View style={styles.badgeCountPill}>
               <Text style={styles.badgeCountText}>
@@ -422,14 +431,11 @@ export function DashboardScreen() {
         </View>
       ) : (
         <View style={styles.content}>
-          {/* Hero Balance Card */}
+          {/* Editorial Hero Net Balance Card */}
           <FadeSlideIn index={0}>
             <View style={styles.heroCard}>
-              <View pointerEvents="none" style={styles.heroGlowLarge} />
-              <View pointerEvents="none" style={styles.heroGlowSmall} />
-
               <View style={styles.heroTopRow}>
-                <Text style={styles.heroEyebrow}>TỔNG QUAN CỦA BẠN</Text>
+                <Text style={styles.heroEyebrow}>TỔNG SỐ DƯ RÒNG</Text>
                 <View
                   style={[
                     styles.heroStatusPill,
@@ -439,7 +445,6 @@ export function DashboardScreen() {
                   <Text
                     style={[
                       styles.heroStatusText,
-                      tabularNums,
                       { color: heroStatusBadge.color },
                     ]}
                   >
@@ -448,7 +453,24 @@ export function DashboardScreen() {
                 </View>
               </View>
 
-              <Text style={styles.heroHeading}>Mọi khoản, rõ ràng.</Text>
+              <AnimatedNumber
+                value={netBalanceVnd}
+                formatter={(val) =>
+                  val === 0 ? '0 ₫' : formatVnd(val, { showSign: true })
+                }
+                style={[
+                  styles.heroNetAmount,
+                  netBalanceVnd < 0 && styles.heroNetNegative,
+                ]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+              />
+
+              <Text style={styles.heroSubtleLine}>
+                {totalOwedToYouVnd === 0 && totalYouOweVnd === 0
+                  ? 'Mọi khoản chung của bạn đang cân bằng.'
+                  : 'Tự động tổng hợp từ tất cả các nhóm.'}
+              </Text>
 
               <View style={styles.balanceColumns}>
                 <ScalePressable
@@ -494,7 +516,7 @@ export function DashboardScreen() {
             </View>
           </FadeSlideIn>
 
-          {/* 4-Column Quick Actions Grid */}
+          {/* 4-Column Quick Actions Grid with Crisp Vector Icons */}
           <FadeSlideIn index={1}>
             <View style={styles.quickGrid}>
               <ScalePressable
@@ -504,7 +526,7 @@ export function DashboardScreen() {
                 style={styles.quickActionItem}
               >
                 <View style={[styles.quickIconBox, { backgroundColor: colors.forest }]}>
-                  <Text style={styles.quickEmojiLight}>＋</Text>
+                  <IconPlusLight width={20} height={20} />
                 </View>
                 <Text style={styles.quickLabel} numberOfLines={1}>
                   Ghi chi tiêu
@@ -518,7 +540,7 @@ export function DashboardScreen() {
                 style={styles.quickActionItem}
               >
                 <View style={[styles.quickIconBox, { backgroundColor: colors.lime }]}>
-                  <Text style={styles.quickEmoji}>📷</Text>
+                  <IconSparkles width={20} height={20} color={colors.forest} />
                 </View>
                 <Text style={styles.quickLabel} numberOfLines={1}>
                   Quét bill AI
@@ -531,8 +553,8 @@ export function DashboardScreen() {
                 scaleTo={0.95}
                 style={styles.quickActionItem}
               >
-                <View style={[styles.quickIconBox, { backgroundColor: colors.lavender }]}>
-                  <Text style={styles.quickEmoji}>👥</Text>
+                <View style={[styles.quickIconBox, { backgroundColor: colors.surfaceSubtle }]}>
+                  <IconUserPlus width={20} height={20} color={colors.forest} />
                 </View>
                 <Text style={styles.quickLabel} numberOfLines={1}>
                   Tạo nhóm
@@ -541,21 +563,21 @@ export function DashboardScreen() {
 
               <ScalePressable
                 accessibilityRole="button"
-                onPress={() => setInviteModalVisible(true)}
+                onPress={() => navigation.navigate('ScanJoinQr')}
                 scaleTo={0.95}
                 style={styles.quickActionItem}
               >
-                <View style={[styles.quickIconBox, { backgroundColor: colors.peach }]}>
-                  <Text style={styles.quickEmoji}>🔗</Text>
+                <View style={[styles.quickIconBox, { backgroundColor: colors.butter }]}>
+                  <IconQrScan width={20} height={20} color={colors.butterInk} />
                 </View>
                 <Text style={styles.quickLabel} numberOfLines={1}>
-                  Vào nhóm
+                  Quét QR
                 </Text>
               </ScalePressable>
             </View>
           </FadeSlideIn>
 
-          {/* Actionable Banners: Pending Confirmations, Quick Settle, Bank VietQR, Offline */}
+          {/* Pending Confirmations */}
           {pendingConfirmations.map((item, idx) => (
             <FadeSlideIn key={item.settlementId} index={2 + idx}>
               <ScalePressable
@@ -572,7 +594,7 @@ export function DashboardScreen() {
                   <View style={styles.pendingPill}>
                     <Text style={styles.pendingPillText}>CHỜ XÁC NHẬN</Text>
                   </View>
-                  <Text style={styles.pendingBannerTitle} numberOfLines={2}>
+                  <Text style={[styles.pendingBannerTitle, tabularNums]} numberOfLines={2}>
                     {`${item.fromName} vừa báo chuyển ${formatVnd(item.amountVnd)} trong ${item.groupName}`}
                   </Text>
                   <Text style={styles.pendingBannerSub}>
@@ -584,6 +606,7 @@ export function DashboardScreen() {
             </FadeSlideIn>
           ))}
 
+          {/* Quick Settle Card */}
           {topOweGroup ? (
             <FadeSlideIn index={2}>
               <ScalePressable
@@ -598,7 +621,7 @@ export function DashboardScreen() {
                 style={styles.quickSettleCard}
               >
                 <View style={styles.quickSettleBadge}>
-                  <Text style={styles.quickSettleEmoji}>💸</Text>
+                  <IconWallet width={20} height={20} color={colors.coral} />
                 </View>
                 <View style={styles.quickSettleCol}>
                   <Text style={styles.quickSettleEyebrow}>CẦN THANH TOÁN NHANH</Text>
@@ -613,6 +636,7 @@ export function DashboardScreen() {
             </FadeSlideIn>
           ) : null}
 
+          {/* Calm Bank Setup Banner */}
           {!hasBankSetup && !bankBannerDismissed ? (
             <FadeSlideIn index={3}>
               <View style={styles.bankSetupCard}>
@@ -623,14 +647,14 @@ export function DashboardScreen() {
                   style={styles.bankSetupMain}
                 >
                   <View style={styles.bankIconWrap}>
-                    <IconBank width={22} height={22} />
+                    <IconBank width={21} height={21} />
                   </View>
                   <View style={styles.bankSetupTextCol}>
                     <Text style={styles.bankSetupTitle}>
                       Thêm tài khoản nhận VietQR
                     </Text>
                     <Text style={styles.bankSetupSub}>
-                      Bạn bè có thể quét VietQR để điền sẵn thông tin chuyển khoản.
+                      Bạn bè quét VietQR để chuyển khoản đúng số tiền chỉ trong 3 giây.
                     </Text>
                   </View>
                   <IconChevron width={16} height={16} />
@@ -647,6 +671,7 @@ export function DashboardScreen() {
             </FadeSlideIn>
           ) : null}
 
+          {/* Offline Queue Banner */}
           {offlineCount > 0 ? (
             <FadeSlideIn index={3}>
               <ScalePressable
@@ -680,38 +705,58 @@ export function DashboardScreen() {
             <FadeSlideIn index={4}>
               <View style={styles.smartEmptyCard}>
                 <Text style={styles.smartEmptyTitle}>
-                  Bắt đầu nhóm đầu tiên chỉ trong 5 giây ✨
+                  Bắt đầu nhóm đầu tiên chỉ trong 5 giây
                 </Text>
                 <Text style={styles.smartEmptySub}>
-                  Chọn nhanh mẫu bên dưới hoặc dán liên kết mời từ hội bạn.
+                  Chọn nhanh mẫu bên dưới, quét mã QR hoặc dán liên kết mời từ hội bạn.
                 </Text>
 
                 <View style={styles.templateList}>
-                  {QUICK_GROUP_TEMPLATES.map((tpl) => (
-                    <ScalePressable
-                      key={tpl.category}
-                      accessibilityRole="button"
-                      onPress={() =>
-                        navigation.navigate('CreateGroup', {
-                          initialCategory: tpl.category,
-                          initialName: tpl.suggestedName,
-                        })
-                      }
-                      scaleTo={0.97}
-                      style={styles.templatePill}
-                    >
-                      <Text style={styles.templateEmoji}>{tpl.emoji}</Text>
-                      <Text style={styles.templateText}>{tpl.label}</Text>
-                      <IconPlus width={16} height={16} />
-                    </ScalePressable>
-                  ))}
+                  {QUICK_GROUP_TEMPLATES.map((tpl) => {
+                    const tplMeta = GROUP_CATEGORY_META[tpl.category];
+                    const TplIcon = tplMeta.Icon;
+                    return (
+                      <ScalePressable
+                        key={tpl.category}
+                        accessibilityRole="button"
+                        onPress={() =>
+                          navigation.navigate('CreateGroup', {
+                            initialCategory: tpl.category,
+                            initialName: tpl.suggestedName,
+                          })
+                        }
+                        scaleTo={0.97}
+                        style={styles.templatePill}
+                      >
+                        <View style={[styles.templateBadge, { backgroundColor: tplMeta.badgeBg }]}>
+                          <TplIcon width={18} height={18} />
+                        </View>
+                        <Text style={styles.templateText}>{tpl.label}</Text>
+                        <IconPlus width={16} height={16} />
+                      </ScalePressable>
+                    );
+                  })}
                 </View>
 
-                <ChiaNeButton
-                  label="Dán liên kết mời từ bạn bè"
-                  variant="quiet"
-                  onPress={() => setInviteModalVisible(true)}
-                />
+                <View style={styles.emptyJoinRow}>
+                  <ScalePressable
+                    accessibilityRole="button"
+                    onPress={() => navigation.navigate('ScanJoinQr')}
+                    scaleTo={0.97}
+                    style={styles.emptyJoinQrBtn}
+                  >
+                    <IconQrScan width={16} height={16} color={colors.lime} />
+                    <Text style={styles.emptyJoinQrText}>Quét QR nhóm</Text>
+                  </ScalePressable>
+                  <ScalePressable
+                    accessibilityRole="button"
+                    onPress={() => setInviteModalVisible(true)}
+                    scaleTo={0.97}
+                    style={styles.emptyJoinLinkBtn}
+                  >
+                    <Text style={styles.emptyJoinLinkText}>Nhập mã mời</Text>
+                  </ScalePressable>
+                </View>
               </View>
             </FadeSlideIn>
           ) : (
@@ -730,7 +775,7 @@ export function DashboardScreen() {
             </View>
           )}
 
-          {/* Recent Activities Section (reuses recentActivities from GET /api/v1/dashboard) */}
+          {/* Recent Activities Section */}
           {recentActivities.length > 0 ? (
             <View style={styles.activitiesSection}>
               <View style={styles.sectionHeader}>
@@ -825,15 +870,12 @@ export function DashboardScreen() {
       <InviteLinkModal
         visible={inviteModalVisible}
         onClose={() => setInviteModalVisible(false)}
-        onSubmitCode={(inviteCode) => {
-          setInviteModalVisible(false);
-          const go = () => navigation.navigate('GuestJoin', { inviteCode });
-          if (Platform.OS === 'ios') {
-            setTimeout(go, 220);
-          } else {
-            go();
-          }
-        }}
+        onPressScanQr={() =>
+          navigateAfterModal(() => navigation.navigate('ScanJoinQr'))
+        }
+        onSubmitCode={(inviteCode) =>
+          navigateAfterModal(() => navigation.navigate('GuestJoin', { inviteCode }))
+        }
       />
     </ScreenContainer>
   );
@@ -911,29 +953,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.forest,
     borderRadius: radii.heroCard,
     padding: 20,
-    minHeight: 192,
-    justifyContent: 'space-between',
-    overflow: 'hidden',
-    position: 'relative',
+    gap: 6,
     ...shadows.hero,
-  },
-  heroGlowLarge: {
-    position: 'absolute',
-    width: 170,
-    height: 170,
-    borderRadius: 85,
-    backgroundColor: 'rgba(208, 244, 119, 0.12)',
-    top: -64,
-    right: -40,
-  },
-  heroGlowSmall: {
-    position: 'absolute',
-    width: 110,
-    height: 110,
-    borderRadius: 55,
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
-    bottom: -45,
-    left: -25,
   },
   heroTopRow: {
     flexDirection: 'row',
@@ -946,7 +967,7 @@ const styles = StyleSheet.create({
     fontSize: 10,
     lineHeight: 15,
     color: colors.lime,
-    letterSpacing: 0.5,
+    letterSpacing: 0.6,
   },
   heroStatusPill: {
     borderRadius: radii.pill,
@@ -955,16 +976,25 @@ const styles = StyleSheet.create({
   },
   heroStatusText: {
     fontFamily: fonts.semiBold,
-    fontSize: 10,
+    fontSize: 11,
     lineHeight: 14,
   },
-  heroHeading: {
-    fontFamily: fonts.bold,
-    fontSize: 22,
-    lineHeight: 30,
+  heroNetAmount: {
+    fontFamily: fonts.extraBold,
+    fontSize: 32,
+    lineHeight: 40,
     color: colors.white,
-    marginTop: 8,
-    marginBottom: 16,
+    marginTop: 4,
+  },
+  heroNetNegative: {
+    color: colors.peach,
+  },
+  heroSubtleLine: {
+    fontFamily: fonts.regular,
+    fontSize: 12,
+    lineHeight: 17,
+    color: colors.onForestLabel,
+    marginBottom: 10,
   },
   balanceColumns: {
     flexDirection: 'row',
@@ -972,12 +1002,12 @@ const styles = StyleSheet.create({
   },
   balanceTile: {
     flex: 1,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    backgroundColor: colors.forestElevated,
     borderRadius: 16,
     paddingHorizontal: 12,
-    paddingVertical: 10,
+    paddingVertical: 11,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
+    borderColor: 'rgba(255, 255, 255, 0.08)',
     gap: 4,
   },
   balanceLabelRow: {
@@ -998,14 +1028,14 @@ const styles = StyleSheet.create({
   },
   owedAmount: {
     fontFamily: fonts.bold,
-    fontSize: 21,
-    lineHeight: 28,
+    fontSize: 19,
+    lineHeight: 26,
     color: colors.lime,
   },
   oweAmount: {
     fontFamily: fonts.bold,
-    fontSize: 21,
-    lineHeight: 28,
+    fontSize: 19,
+    lineHeight: 26,
     color: colors.white,
   },
   quickGrid: {
@@ -1025,20 +1055,11 @@ const styles = StyleSheet.create({
     ...shadows.card,
   },
   quickIconBox: {
-    width: 44,
-    height: 44,
+    width: 42,
+    height: 42,
     borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  quickEmoji: {
-    fontSize: 19,
-  },
-  quickEmojiLight: {
-    fontFamily: fonts.bold,
-    fontSize: 22,
-    lineHeight: 24,
-    color: colors.lime,
   },
   quickLabel: {
     fontFamily: fonts.semiBold,
@@ -1089,10 +1110,10 @@ const styles = StyleSheet.create({
     color: colors.forest,
   },
   quickSettleCard: {
-    backgroundColor: colors.peach,
+    backgroundColor: colors.oweSurface,
     borderRadius: radii.card,
     borderWidth: 1,
-    borderColor: 'rgba(173, 76, 56, 0.2)',
+    borderColor: 'rgba(173, 76, 56, 0.18)',
     paddingHorizontal: 14,
     paddingVertical: 12,
     flexDirection: 'row',
@@ -1106,9 +1127,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.white,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  quickSettleEmoji: {
-    fontSize: 18,
   },
   quickSettleCol: {
     flex: 1,
@@ -1138,13 +1156,14 @@ const styles = StyleSheet.create({
     color: colors.white,
   },
   bankSetupCard: {
-    backgroundColor: colors.lavender,
+    backgroundColor: colors.white,
     borderRadius: radii.card,
     borderWidth: 1,
-    borderColor: 'rgba(110, 85, 165, 0.18)',
+    borderColor: colors.line,
     paddingHorizontal: 14,
     paddingVertical: 12,
-    gap: 6,
+    gap: 4,
+    ...shadows.card,
   },
   bankSetupMain: {
     flexDirection: 'row',
@@ -1155,7 +1174,7 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 12,
-    backgroundColor: colors.white,
+    backgroundColor: colors.surfaceSubtle,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1166,13 +1185,13 @@ const styles = StyleSheet.create({
   bankSetupTitle: {
     fontFamily: fonts.semiBold,
     fontSize: 13,
-    color: colors.purple,
+    color: colors.ink,
   },
   bankSetupSub: {
     fontFamily: fonts.regular,
     fontSize: 11,
     lineHeight: 16,
-    color: colors.purple,
+    color: colors.muted,
   },
   bankDismissBtn: {
     alignSelf: 'flex-end',
@@ -1182,8 +1201,7 @@ const styles = StyleSheet.create({
   bankDismissText: {
     fontFamily: fonts.medium,
     fontSize: 11,
-    color: colors.purple,
-    opacity: 0.8,
+    color: colors.muted,
   },
   offlineBanner: {
     backgroundColor: colors.lavender,
@@ -1220,7 +1238,7 @@ const styles = StyleSheet.create({
     color: colors.forest,
   },
   groupList: {
-    gap: 12,
+    gap: 10,
   },
   smartEmptyCard: {
     backgroundColor: colors.white,
@@ -1248,18 +1266,22 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   templatePill: {
-    minHeight: 48,
+    minHeight: 50,
     backgroundColor: colors.paper,
     borderRadius: 14,
     borderWidth: 1,
     borderColor: colors.line,
-    paddingHorizontal: 14,
+    paddingHorizontal: 12,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
   },
-  templateEmoji: {
-    fontSize: 18,
+  templateBadge: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   templateText: {
     flex: 1,
@@ -1267,13 +1289,49 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: colors.ink,
   },
+  emptyJoinRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 2,
+  },
+  emptyJoinQrBtn: {
+    flex: 1,
+    minHeight: 46,
+    borderRadius: radii.button,
+    backgroundColor: colors.forest,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+    paddingHorizontal: 12,
+  },
+  emptyJoinQrText: {
+    fontFamily: fonts.semiBold,
+    fontSize: 13,
+    color: colors.lime,
+  },
+  emptyJoinLinkBtn: {
+    minHeight: 46,
+    borderRadius: radii.button,
+    backgroundColor: colors.white,
+    borderWidth: 1,
+    borderColor: colors.line,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+  },
+  emptyJoinLinkText: {
+    fontFamily: fonts.semiBold,
+    fontSize: 13,
+    color: colors.forest,
+  },
   activitiesSection: {
     gap: 10,
     marginTop: 2,
   },
   activitiesCard: {
     backgroundColor: colors.white,
-    borderRadius: radii.featureCard,
+    borderRadius: radii.card,
     borderWidth: 1,
     borderColor: colors.line,
     paddingHorizontal: 14,
@@ -1288,9 +1346,9 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   actBadge: {
-    width: 36,
-    height: 36,
-    borderRadius: 11,
+    width: 38,
+    height: 38,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1312,7 +1370,7 @@ const styles = StyleSheet.create({
   },
   divider: {
     height: 1,
-    backgroundColor: colors.line,
+    backgroundColor: colors.divider,
   },
   footerQuote: {
     fontFamily: fonts.regular,

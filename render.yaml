@@ -32,7 +32,7 @@ services:
       - key: REFRESH_TOKEN_TTL_DAYS
         value: "30"
       - key: OTP_PROVIDER
-        value: esms
+        value: console
       - key: OTP_DEV_ECHO
         value: "false"
       - key: OTP_TTL_SECONDS
@@ -58,6 +58,10 @@ services:
       - key: REVIEWER_DEMO_PHONE
         sync: false
       - key: REVIEWER_DEMO_OTP
+        sync: false
+      - key: CLOSED_TEST_OTP
+        sync: false
+      - key: CLOSED_TESTER_PHONES
         sync: false
       - key: SUPPORT_EMAIL
         sync: false

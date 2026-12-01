@@ -4,6 +4,7 @@ import { GuestJoinScreen } from '../screens/guest/GuestJoinScreen';
 import { LoginScreen } from '../screens/auth/LoginScreen';
 import { OtpVerifyScreen } from '../screens/auth/OtpVerifyScreen';
 import { WelcomeScreen } from '../screens/auth/WelcomeScreen';
+import { ScanJoinQrScreen } from '../screens/groups/ScanJoinQrScreen';
 import type { AuthStackParamList } from './types';
 
 const Stack = createNativeStackNavigator<AuthStackParamList>();
@@ -21,6 +22,7 @@ export function AuthNavigator() {
       <Stack.Screen name="Login" component={LoginScreen} />
       <Stack.Screen name="OtpVerify" component={OtpVerifyScreen} />
       <Stack.Screen name="GuestJoin" getId={({ params }) => params.inviteCode} component={GuestJoinScreen} />
+      <Stack.Screen name="ScanJoinQr" component={ScanJoinQrScreen} />
     </Stack.Navigator>
   );
 }

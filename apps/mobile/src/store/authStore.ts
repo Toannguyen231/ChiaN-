@@ -5,7 +5,7 @@ import type {
   OtpRequestResponse,
   UserProfile,
 } from '@chiane/shared';
-import { setOnUnauthorizedHandler } from '../services/apiClient';
+import { ApiClientError, setOnUnauthorizedHandler } from '../services/apiClient';
 import { authApi } from '../services/authApi';
 import { invitesApi } from '../services/invitesApi';
 import { tokenStorage } from '../services/tokenStorage';
@@ -79,6 +79,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
 
         if (accessToken || refreshToken) {
           const { user } = await authApi.getMe();
+          await tokenStorage.saveUserProfile(user);
           set({
             user,
             guestSession: null,
@@ -98,8 +99,29 @@ export const useAuthStore = create<AuthState>((set, get) => {
         }
 
         set({ status: 'unauthenticated', user: null, guestSession: null });
-      } catch {
-        await tokenStorage.clearTokens();
+      } catch (err) {
+        const isHardUnauthorized =
+          err instanceof ApiClientError &&
+          (err.status === 401 || err.status === 403 || err.status === 404);
+
+        if (!isHardUnauthorized) {
+          const [cachedUser, accessToken, refreshToken] = await Promise.all([
+            tokenStorage.getUserProfile(),
+            tokenStorage.getAccessToken(),
+            tokenStorage.getRefreshToken(),
+          ]);
+          if (cachedUser && (accessToken || refreshToken)) {
+            set({
+              user: cachedUser,
+              guestSession: null,
+              status: cachedUser.displayName.trim() ? 'authenticated' : 'needs_profile',
+            });
+            return;
+          }
+        } else {
+          await tokenStorage.clearTokens();
+        }
+
         const guestSession = await tokenStorage.getGuestSession();
         if (guestSession?.guestToken) {
           set({ status: 'guest', user: null, guestSession });
@@ -138,6 +160,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
       }
 
       const needsProfile = !result.user.displayName.trim();
+      await tokenStorage.saveUserProfile(result.user);
       set({
         user: result.user,
         guestSession: null,
@@ -151,6 +174,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
 
     async completeProfile(displayName: string) {
       const { user } = await authApi.updateMe({ displayName: displayName.trim() });
+      await tokenStorage.saveUserProfile(user);
       set({ user, status: 'authenticated' });
     },
 
@@ -163,11 +187,13 @@ export const useAuthStore = create<AuthState>((set, get) => {
 
     async refreshProfile() {
       const { user } = await authApi.getMe();
+      await tokenStorage.saveUserProfile(user);
       set({ user });
     },
 
     async applyPhoneChangeResult(res) {
       await tokenStorage.saveTokens(res.accessToken, res.refreshToken);
+      await tokenStorage.saveUserProfile(res.user);
       set({ user: res.user });
     },
 
@@ -201,6 +227,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
 
     async logout() {
       const refreshToken = await tokenStorage.getRefreshToken();
+      await authApi.registerPushToken(null).catch(() => {});
       try {
         await authApi.logout(refreshToken);
       } catch {

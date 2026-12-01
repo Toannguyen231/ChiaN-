@@ -1,5 +1,5 @@
 import 'dotenv/config';
-import { vnPhoneSchema } from '@chiane/shared';
+import { normalizeVnPhone, vnPhoneSchema } from '@chiane/shared';
 import { z } from 'zod';
 
 const optionalSetting = <T extends z.ZodTypeAny>(schema: T) =>
@@ -32,6 +32,25 @@ const envSchema = z.object({
   )),
   REVIEWER_DEMO_PHONE: optionalSetting(vnPhoneSchema),
   REVIEWER_DEMO_OTP: optionalSetting(z.string().regex(/^\d{6}$/)),
+  CLOSED_TEST_OTP: optionalSetting(z.string().trim().regex(/^\d{6}$/, 'CLOSED_TEST_OTP must be 6 digits')),
+  CLOSED_TESTER_PHONES: optionalSetting(
+    z.string().trim().transform((raw, ctx) => {
+      const items = raw.split(',').map((s) => s.trim()).filter(Boolean);
+      const normalized: string[] = [];
+      for (const item of items) {
+        const n = normalizeVnPhone(item);
+        if (!n) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: `Invalid VN phone in CLOSED_TESTER_PHONES: ${item}`,
+          });
+          return z.NEVER;
+        }
+        normalized.push(n);
+      }
+      return normalized.join(',');
+    })
+  ),
   SUPPORT_EMAIL: optionalSetting(z.string().trim().email()),
   S3_ENDPOINT: optionalSetting(storageUrl),
   S3_BUCKET: optionalSetting(z.string().regex(/^[a-z0-9][a-z0-9.-]+[a-z0-9]$/)),

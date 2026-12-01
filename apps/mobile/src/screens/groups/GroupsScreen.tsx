@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
+  Platform,
   Pressable,
   RefreshControl,
   StyleSheet,
@@ -14,14 +15,15 @@ import {
 } from '@react-navigation/native';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import IconArrow from '../../../assets/figma/icon-arrow.svg';
-import IconPlus from '../../../assets/figma/icon-plus.svg';
+import IconPlusLight from '../../../assets/figma/icon-plus-light.svg';
 import IconSearch from '../../../assets/figma/icon-search.svg';
 import {
   AnimatedSegmentedControl,
   CardListSkeleton,
   FadeSlideIn,
   GroupCard,
+  IconQrCode,
+  IconQrScan,
   InviteLinkModal,
   ScalePressable,
   ScreenContainer,
@@ -31,7 +33,7 @@ import type { AppStackParamList, MainTabParamList } from '../../navigation/types
 import { ApiClientError } from '../../services/apiClient';
 import { extractInviteCode } from '../../services/invitesApi';
 import { useGroupsStore } from '../../store/groupsStore';
-import { colors, fonts, radii, shadows, sizes } from '../../theme/tokens';
+import { colors, fonts, radii, shadows } from '../../theme/tokens';
 
 export { extractInviteCode };
 
@@ -56,6 +58,15 @@ export function GroupsScreen() {
   const [errorText, setErrorText] = useState<string | null>(null);
 
   const [joinModalVisible, setJoinModalVisible] = useState(false);
+
+  const navigateAfterModal = (target: () => void) => {
+    setJoinModalVisible(false);
+    if (Platform.OS === 'ios') {
+      setTimeout(target, 220);
+    } else {
+      target();
+    }
+  };
 
   const loadGroups = useCallback(
     async (archivedFlag: boolean, search: string, isRefresh = false) => {
@@ -119,19 +130,30 @@ export function GroupsScreen() {
     >
       <View style={styles.header}>
         <Text style={styles.title}>Nhóm của bạn</Text>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Tạo nhóm mới"
-          hitSlop={8}
-          onPress={() => navigation.navigate('CreateGroup')}
-          style={({ pressed }) => [styles.plusBtn, pressed && styles.pressed]}
-        >
-          <IconPlus width={24} height={24} />
-        </Pressable>
+        <View style={styles.headerActions}>
+          <ScalePressable
+            accessibilityRole="button"
+            accessibilityLabel="Quét mã QR tham gia nhóm"
+            onPress={() => navigation.navigate('ScanJoinQr')}
+            scaleTo={0.94}
+            style={styles.scanHeaderBtn}
+          >
+            <IconQrScan width={20} height={20} color={colors.forest} />
+          </ScalePressable>
+          <ScalePressable
+            accessibilityRole="button"
+            accessibilityLabel="Tạo nhóm mới"
+            onPress={() => navigation.navigate('CreateGroup')}
+            scaleTo={0.94}
+            style={styles.createHeaderBtn}
+          >
+            <IconPlusLight width={20} height={20} />
+          </ScalePressable>
+        </View>
       </View>
 
       <View style={styles.searchWrap}>
-        <IconSearch width={20} height={20} />
+        <IconSearch width={19} height={19} />
         <TextInput
           value={searchQuery}
           onChangeText={setSearchQuery}
@@ -155,7 +177,7 @@ export function GroupsScreen() {
 
       {loading ? (
         <View style={styles.stateWrap}>
-          <CardListSkeleton count={3} cardHeight={100} />
+          <CardListSkeleton count={3} cardHeight={88} />
         </View>
       ) : errorText ? (
         <View style={styles.stateWrap}>
@@ -181,7 +203,7 @@ export function GroupsScreen() {
             description={
               showArchived
                 ? 'Các nhóm đã chốt sổ và lưu trữ sẽ hiển thị tại đây.'
-                : 'Tạo nhóm mới hoặc dán liên kết mời từ bạn bè để cùng chia tiền.'
+                : 'Tạo nhóm mới, quét mã QR hoặc dán liên kết mời từ bạn bè.'
             }
             actionLabel={!showArchived && !searchQuery.trim() ? 'Tạo nhóm mới' : undefined}
             onAction={
@@ -207,28 +229,47 @@ export function GroupsScreen() {
         </View>
       )}
 
-      <ScalePressable
-        accessibilityRole="button"
-        onPress={() => {
-          setJoinModalVisible(true);
-        }}
-        scaleTo={0.98}
-        style={styles.inviteCard}
-      >
-        <View style={styles.inviteTextCol}>
-          <Text style={styles.inviteTitle}>Có lời mời từ hội bạn?</Text>
-          <Text style={styles.inviteSub}>Dán liên kết để tham gia nhóm</Text>
+      <View style={styles.inviteCard}>
+        <View style={styles.inviteTopRow}>
+          <View style={styles.inviteIconWrap}>
+            <IconQrCode width={22} height={22} color={colors.forest} />
+          </View>
+          <View style={styles.inviteTextCol}>
+            <Text style={styles.inviteTitle}>Tham gia nhóm của bạn bè</Text>
+            <Text style={styles.inviteSub}>
+              Quét mã QR trực tiếp hoặc dán mã mời để vào nhóm ngay.
+            </Text>
+          </View>
         </View>
-        <IconArrow width={24} height={24} />
-      </ScalePressable>
+        <View style={styles.inviteActionsRow}>
+          <ScalePressable
+            accessibilityRole="button"
+            onPress={() => navigation.navigate('ScanJoinQr')}
+            scaleTo={0.97}
+            style={styles.inviteScanBtn}
+          >
+            <IconQrScan width={16} height={16} color={colors.lime} />
+            <Text style={styles.inviteScanBtnText}>Quét mã QR</Text>
+          </ScalePressable>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => setJoinModalVisible(true)}
+            style={({ pressed }) => [styles.inviteManualBtn, pressed && styles.pressed]}
+          >
+            <Text style={styles.inviteManualBtnText}>Nhập mã mời</Text>
+          </Pressable>
+        </View>
+      </View>
 
       <InviteLinkModal
         visible={joinModalVisible}
         onClose={() => setJoinModalVisible(false)}
-        onSubmitCode={(inviteCode) => {
-          setJoinModalVisible(false);
-          navigation.navigate('GuestJoin', { inviteCode });
-        }}
+        onPressScanQr={() =>
+          navigateAfterModal(() => navigation.navigate('ScanJoinQr'))
+        }
+        onSubmitCode={(inviteCode) =>
+          navigateAfterModal(() => navigation.navigate('GuestJoin', { inviteCode }))
+        }
       />
     </ScreenContainer>
   );
@@ -245,17 +286,36 @@ const styles = StyleSheet.create({
   title: {
     fontFamily: fonts.bold,
     fontSize: 24,
-    lineHeight: 35,
+    lineHeight: 34,
     color: colors.ink,
   },
-  plusBtn: {
-    width: sizes.minTouchTarget,
-    height: sizes.minTouchTarget,
-    alignItems: 'flex-end',
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  scanHeaderBtn: {
+    width: 42,
+    height: 42,
+    borderRadius: 14,
+    backgroundColor: colors.white,
+    borderWidth: 1,
+    borderColor: colors.line,
+    alignItems: 'center',
     justifyContent: 'center',
+    ...shadows.card,
+  },
+  createHeaderBtn: {
+    width: 42,
+    height: 42,
+    borderRadius: 14,
+    backgroundColor: colors.forest,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...shadows.card,
   },
   pressed: {
-    opacity: 0.8,
+    opacity: 0.78,
   },
   searchWrap: {
     height: 50,
@@ -283,38 +343,80 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   list: {
-    gap: 12,
-    marginBottom: 20,
+    gap: 10,
+    marginBottom: 18,
   },
   inviteCard: {
-    minHeight: 94,
-    backgroundColor: colors.lavender,
+    backgroundColor: colors.white,
     borderRadius: radii.featureCard,
     borderWidth: 1,
-    borderColor: 'rgba(110, 85, 165, 0.16)',
-    paddingHorizontal: 18,
-    paddingVertical: 16,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
+    borderColor: colors.line,
+    padding: 16,
+    gap: 14,
     marginTop: 4,
     ...shadows.card,
   },
+  inviteTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  inviteIconWrap: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    backgroundColor: colors.surfaceSubtle,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   inviteTextCol: {
     flex: 1,
-    gap: 6,
+    gap: 2,
   },
   inviteTitle: {
     fontFamily: fonts.semiBold,
     fontSize: 15,
-    lineHeight: 22,
-    color: colors.purple,
+    lineHeight: 21,
+    color: colors.ink,
   },
   inviteSub: {
     fontFamily: fonts.regular,
     fontSize: 12,
     lineHeight: 17,
-    color: colors.purple,
+    color: colors.muted,
+  },
+  inviteActionsRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  inviteScanBtn: {
+    flex: 1,
+    height: 44,
+    borderRadius: radii.button,
+    backgroundColor: colors.forest,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+  },
+  inviteScanBtnText: {
+    fontFamily: fonts.semiBold,
+    fontSize: 13,
+    color: colors.lime,
+  },
+  inviteManualBtn: {
+    height: 44,
+    borderRadius: radii.button,
+    backgroundColor: colors.paper,
+    borderWidth: 1,
+    borderColor: colors.line,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+  },
+  inviteManualBtnText: {
+    fontFamily: fonts.semiBold,
+    fontSize: 13,
+    color: colors.forest,
   },
 });

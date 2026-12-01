@@ -13,6 +13,7 @@ import IconChevron from '../../../assets/figma/icon-chevron.svg';
 import IconPlus from '../../../assets/figma/icon-plus.svg';
 import IconShield from '../../../assets/figma/icon-shield.svg';
 import {
+  AvatarBadge,
   ChiaNeButton,
   ChiaNeInput,
   ConfirmDialog,
@@ -21,6 +22,7 @@ import {
   IconHelp,
   IconOffline,
   IconShare,
+  ScalePressable,
   ScreenContainer,
   showToast,
 } from '../../components';
@@ -30,7 +32,7 @@ import { authApi } from '../../services/authApi';
 import { useAuthStore } from '../../store/authStore';
 import { useGroupsStore } from '../../store/groupsStore';
 import { useOfflineQueueStore } from '../../store/offlineQueueStore';
-import { colors, fonts, radii, sizes, typography } from '../../theme/tokens';
+import { colors, fonts, radii, shadows, sizes, tabularNums, typography } from '../../theme/tokens';
 
 type AccountNav = CompositeNavigationProp<
   BottomTabNavigationProp<MainTabParamList, 'AccountTab'>,
@@ -139,56 +141,97 @@ export function AccountScreen() {
           onPress={() => navigation.navigate('NotificationPreferences')}
           style={({ pressed }) => [styles.gearBtn, pressed && styles.pressed]}
         >
-          <IconGear width={24} height={24} />
+          <IconGear width={22} height={22} />
         </Pressable>
       </View>
 
       <View style={styles.content}>
+        {/* Editorial Profile Hero Card */}
         <View style={styles.profileCard}>
-          <Text style={styles.profileName}>
-            {user?.displayName?.trim() || 'Thành viên ChiaNè'}
-          </Text>
-          <Text style={styles.profilePhone}>{user?.maskedPhone ?? ''}</Text>
-          <Pressable onPress={handleOpenEditName} hitSlop={8}>
-            <Text style={styles.editProfileLink}>Chỉnh sửa hồ sơ</Text>
-          </Pressable>
+          <AvatarBadge name={user?.displayName} size={58} highlight />
+          <View style={styles.profileInfoCol}>
+            <Text style={styles.profileName} numberOfLines={1}>
+              {user?.displayName?.trim() || 'Thành viên ChiaNè'}
+            </Text>
+            <Text style={[styles.profilePhone, tabularNums]}>
+              {user?.maskedPhone ?? ''}
+            </Text>
+            <ScalePressable
+              accessibilityRole="button"
+              onPress={handleOpenEditName}
+              scaleTo={0.96}
+              style={styles.editProfilePill}
+            >
+              <Text style={styles.editProfileLink}>Sửa hồ sơ</Text>
+            </ScalePressable>
+          </View>
         </View>
 
-        <Pressable
+        {/* VietQR Bank Account Card */}
+        <ScalePressable
           accessibilityRole="button"
           onPress={() => navigation.navigate('BankAccount')}
-          style={({ pressed }) => [styles.bankCard, pressed && styles.pressed]}
+          scaleTo={0.985}
+          style={styles.bankCard}
         >
           <View style={styles.bankTopRow}>
             <View style={styles.bankTitleRow}>
-              <IconBank width={25} height={25} />
-              <Text style={styles.bankTitle}>Ngân hàng của tôi</Text>
+              <View style={styles.bankIconWrap}>
+                <IconBank width={22} height={22} />
+              </View>
+              <View style={styles.bankTitleCol}>
+                <Text style={styles.bankTitle}>Ngân hàng nhận VietQR</Text>
+                <View
+                  style={[
+                    styles.bankStatusPill,
+                    {
+                      backgroundColor: hasBank
+                        ? colors.positiveSurface
+                        : colors.butter,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.bankStatusText,
+                      {
+                        color: hasBank ? colors.positive : colors.butterInk,
+                      },
+                    ]}
+                  >
+                    {hasBank ? 'Đã bật VietQR' : 'Chưa liên kết'}
+                  </Text>
+                </View>
+              </View>
             </View>
             {hasBank ? (
-              <IconEdit width={20} height={20} color={colors.forest} />
+              <IconEdit width={19} height={19} color={colors.forest} />
             ) : (
-              <IconPlus width={22} height={22} />
+              <IconPlus width={20} height={20} />
             )}
           </View>
           {hasBank ? (
-            <Text style={styles.bankSavedText}>
+            <Text style={[styles.bankSavedText, tabularNums]}>
               {`${user?.bankName ?? 'Ngân hàng'} · ${maskBankAccount(user?.bankAccountNumber) ?? ''}\n${(user?.bankAccountHolder || user?.displayName || '').toUpperCase()}`}
             </Text>
           ) : (
             <Text style={styles.bankEmptyText}>
-              Thêm tài khoản để bạn bè quét VietQR trả dễ hơn.
+              Thêm tài khoản để bạn bè quét VietQR chuyển khoản đúng số tiền.
             </Text>
           )}
-        </Pressable>
+        </ScalePressable>
 
+        {/* Clean Settings List Card */}
         <View style={styles.settingsCard}>
           <Pressable
             onPress={() => navigation.navigate('NotificationPreferences')}
             style={({ pressed }) => [styles.menuRow, pressed && styles.pressed]}
           >
-            <IconBell width={21} height={21} />
+            <View style={styles.menuIconWrap}>
+              <IconBell width={19} height={19} />
+            </View>
             <Text style={styles.menuLabel}>Thông báo & nhắc nhẹ</Text>
-            <IconChevron width={18} height={18} />
+            <IconChevron width={17} height={17} />
           </Pressable>
 
           <View style={styles.divider} />
@@ -197,9 +240,11 @@ export function AccountScreen() {
             onPress={() => navigation.navigate('PhoneChange')}
             style={({ pressed }) => [styles.menuRow, pressed && styles.pressed]}
           >
-            <IconShield width={21} height={21} />
+            <View style={styles.menuIconWrap}>
+              <IconShield width={19} height={19} />
+            </View>
             <Text style={styles.menuLabel}>Quyền riêng tư & đổi SĐT</Text>
-            <IconChevron width={18} height={18} />
+            <IconChevron width={17} height={17} />
           </Pressable>
 
           <View style={styles.divider} />
@@ -208,14 +253,16 @@ export function AccountScreen() {
             onPress={() => navigation.navigate('OfflineSaved', {})}
             style={({ pressed }) => [styles.menuRow, pressed && styles.pressed]}
           >
-            <IconOffline width={21} height={21} color={colors.ink} />
+            <View style={styles.menuIconWrap}>
+              <IconOffline width={19} height={19} color={colors.ink} />
+            </View>
             <Text style={styles.menuLabel}>Đã lưu trên máy</Text>
             {offlineCount > 0 ? (
               <View style={styles.countBadge}>
-                <Text style={styles.countBadgeText}>{offlineCount}</Text>
+                <Text style={[styles.countBadgeText, tabularNums]}>{offlineCount}</Text>
               </View>
             ) : null}
-            <IconChevron width={18} height={18} />
+            <IconChevron width={17} height={17} />
           </Pressable>
 
           <View style={styles.divider} />
@@ -224,9 +271,11 @@ export function AccountScreen() {
             onPress={() => void handleShareApp()}
             style={({ pressed }) => [styles.menuRow, pressed && styles.pressed]}
           >
-            <IconShare width={21} height={21} color={colors.ink} />
+            <View style={styles.menuIconWrap}>
+              <IconShare width={19} height={19} color={colors.ink} />
+            </View>
             <Text style={styles.menuLabel}>Mời bạn dùng ChiaNè</Text>
-            <IconChevron width={18} height={18} />
+            <IconChevron width={17} height={17} />
           </Pressable>
 
           <View style={styles.divider} />
@@ -235,9 +284,11 @@ export function AccountScreen() {
             onPress={() => void Linking.openURL(getPublicWebUrl('/legal/privacy'))}
             style={({ pressed }) => [styles.menuRow, pressed && styles.pressed]}
           >
-            <IconShield width={21} height={21} />
+            <View style={styles.menuIconWrap}>
+              <IconShield width={19} height={19} />
+            </View>
             <Text style={styles.menuLabel}>Điều khoản & Chính sách riêng tư</Text>
-            <IconChevron width={18} height={18} />
+            <IconChevron width={17} height={17} />
           </Pressable>
 
           <View style={styles.divider} />
@@ -246,9 +297,11 @@ export function AccountScreen() {
             onPress={() => setHelpOpen(true)}
             style={({ pressed }) => [styles.menuRow, pressed && styles.pressed]}
           >
-            <IconHelp width={21} height={21} color={colors.ink} />
-            <Text style={styles.menuLabel}>Trợ giúp & góp ý</Text>
-            <IconChevron width={18} height={18} />
+            <View style={styles.menuIconWrap}>
+              <IconHelp width={19} height={19} color={colors.ink} />
+            </View>
+            <Text style={styles.menuLabel}>Trợ giúp & minh bạch</Text>
+            <IconChevron width={17} height={17} />
           </Pressable>
         </View>
 
@@ -396,31 +449,44 @@ const styles = StyleSheet.create({
   title: {
     fontFamily: fonts.bold,
     fontSize: 24,
-    lineHeight: 35,
+    lineHeight: 34,
     color: colors.ink,
   },
   gearBtn: {
-    width: sizes.minTouchTarget,
-    height: sizes.minTouchTarget,
-    alignItems: 'flex-end',
+    width: 42,
+    height: 42,
+    borderRadius: 14,
+    backgroundColor: colors.white,
+    borderWidth: 1,
+    borderColor: colors.line,
+    alignItems: 'center',
     justifyContent: 'center',
+    ...shadows.card,
   },
   pressed: {
     opacity: 0.85,
   },
   content: {
-    gap: 16,
+    gap: 14,
   },
   profileCard: {
-    minHeight: 124,
     backgroundColor: colors.forest,
-    borderRadius: radii.featureCard,
+    borderRadius: radii.heroCard,
     padding: 20,
-    gap: 6,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 16,
+    ...shadows.hero,
+  },
+  profileInfoCol: {
+    flex: 1,
+    minWidth: 0,
+    gap: 3,
   },
   profileName: {
     fontFamily: fonts.bold,
-    fontSize: 24,
+    fontSize: 21,
+    lineHeight: 28,
     color: colors.white,
   },
   profilePhone: {
@@ -428,54 +494,107 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: colors.onForestMuted,
   },
+  editProfilePill: {
+    alignSelf: 'flex-start',
+    marginTop: 6,
+    backgroundColor: colors.forestElevated,
+    borderWidth: 1,
+    borderColor: 'rgba(208, 244, 119, 0.24)',
+    borderRadius: radii.pill,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+  },
   editProfileLink: {
     fontFamily: fonts.semiBold,
     fontSize: 12,
     color: colors.lime,
-    marginTop: 6,
   },
   bankCard: {
     backgroundColor: colors.white,
     borderRadius: radii.card,
-    padding: 18,
+    borderWidth: 1,
+    borderColor: colors.line,
+    padding: 16,
     gap: 10,
+    ...shadows.card,
   },
   bankTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 10,
   },
   bankTitleRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
+    flex: 1,
+  },
+  bankIconWrap: {
+    width: 42,
+    height: 42,
+    borderRadius: 13,
+    backgroundColor: colors.surfaceSubtle,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  bankTitleCol: {
+    flex: 1,
+    gap: 4,
   },
   bankTitle: {
     fontFamily: fonts.semiBold,
     fontSize: 15,
     color: colors.ink,
   },
+  bankStatusPill: {
+    alignSelf: 'flex-start',
+    borderRadius: radii.pill,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+  bankStatusText: {
+    fontFamily: fonts.semiBold,
+    fontSize: 10,
+  },
   bankSavedText: {
     fontFamily: fonts.medium,
     fontSize: 12,
     lineHeight: 18,
     color: colors.forest,
+    backgroundColor: colors.surfaceSubtle,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
   },
   bankEmptyText: {
     fontFamily: fonts.regular,
     fontSize: 12,
+    lineHeight: 17,
     color: colors.muted,
   },
   settingsCard: {
     backgroundColor: colors.white,
     borderRadius: radii.card,
-    paddingHorizontal: 18,
+    borderWidth: 1,
+    borderColor: colors.line,
+    paddingHorizontal: 14,
+    paddingVertical: 2,
+    ...shadows.card,
   },
   menuRow: {
     minHeight: 58,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 14,
+    gap: 12,
+  },
+  menuIconWrap: {
+    width: 36,
+    height: 36,
+    borderRadius: 11,
+    backgroundColor: colors.surfaceSubtle,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   menuLabel: {
     flex: 1,
@@ -496,12 +615,12 @@ const styles = StyleSheet.create({
   },
   divider: {
     height: 1,
-    backgroundColor: colors.line,
+    backgroundColor: colors.divider,
   },
   footerWrap: {
     alignItems: 'center',
     gap: 4,
-    paddingTop: 4,
+    paddingTop: 2,
   },
   versionText: {
     fontFamily: fonts.medium,
@@ -542,7 +661,7 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   deleteAccountBtn: {
-    minHeight: 44,
+    minHeight: sizes.minTouchTarget,
     alignItems: 'center',
     justifyContent: 'center',
   },

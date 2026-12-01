@@ -10,6 +10,7 @@ export type AuthStackParamList = {
   GuestJoin: {
     inviteCode: string;
   };
+  ScanJoinQr: undefined;
 };
 
 export type MainTabParamList = {
@@ -62,6 +63,7 @@ export type AppStackParamList = {
   NotificationPreferences: undefined;
   PhoneChange: undefined;
   GuestJoin: { inviteCode: string };
+  ScanJoinQr: undefined;
   GuestUpgradeAuth: undefined;
   OfflineSaved: { groupId?: string };
 };

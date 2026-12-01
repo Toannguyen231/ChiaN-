@@ -76,6 +76,101 @@ describe('ChiaNè Auth & Foundation API (Module 01)', () => {
     }
   );
 
+  it('supports CLOSED_TEST_OTP in production without leaking devOtp or calling unconfigured esms provider', async () => {
+    const config = loadConfig({
+      NODE_ENV: 'production',
+      DATABASE_URL: baseConfig.DATABASE_URL,
+      JWT_ACCESS_SECRET: baseConfig.JWT_ACCESS_SECRET,
+      OTP_DEV_ECHO: 'false',
+      OTP_PROVIDER: 'esms',
+      CLOSED_TEST_OTP: '246810',
+    });
+    await app.close();
+    app = await buildApp({ config, prisma });
+
+    const reqRes = await app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/otp/request',
+      payload: { phone: '0918 777 666' },
+    });
+    expect(reqRes.statusCode).toBe(200);
+    expect(reqRes.json()).not.toHaveProperty('devOtp');
+
+    const badVerify = await app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/otp/verify',
+      payload: { phone: '+84918777666', code: '999999' },
+    });
+    expect(badVerify.statusCode).toBe(401);
+
+    const okVerify = await app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/otp/verify',
+      payload: { phone: '+84918777666', code: '246810' },
+    });
+    expect(okVerify.statusCode).toBe(200);
+    expect(okVerify.json().accessToken).toBeTruthy();
+
+    const replayVerify = await app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/otp/verify',
+      payload: { phone: '+84918777666', code: '246810' },
+    });
+    expect(replayVerify.statusCode).toBe(401);
+  });
+
+  it('restricts CLOSED_TEST_OTP to CLOSED_TESTER_PHONES when allowlist is set', async () => {
+    const config = loadConfig({
+      NODE_ENV: 'production',
+      DATABASE_URL: baseConfig.DATABASE_URL,
+      JWT_ACCESS_SECRET: baseConfig.JWT_ACCESS_SECRET,
+      OTP_DEV_ECHO: 'false',
+      OTP_PROVIDER: 'console',
+      CLOSED_TEST_OTP: '135790',
+      CLOSED_TESTER_PHONES: '0901 111 222, +84902222333',
+    });
+    await app.close();
+    app = await buildApp({ config, prisma, otpProvider });
+
+    const allowedReq = await app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/otp/request',
+      payload: { phone: '0901111222' },
+    });
+    expect(allowedReq.statusCode).toBe(200);
+    expect(otpProvider.lastSent).toBeNull();
+
+    const allowedVerify = await app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/otp/verify',
+      payload: { phone: '+84901111222', code: '135790' },
+    });
+    expect(allowedVerify.statusCode).toBe(200);
+
+    const otherReq = await app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/otp/request',
+      payload: { phone: '0903333444' },
+    });
+    expect(otherReq.statusCode).toBe(200);
+    expect(otpProvider.lastSent?.phone).toBe('+84903333444');
+    expect(otpProvider.lastSent?.code).not.toBe('135790');
+
+    const blockedTestOtp = await app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/otp/verify',
+      payload: { phone: '+84903333444', code: '135790' },
+    });
+    expect(blockedTestOtp.statusCode).toBe(401);
+
+    const realVerify = await app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/otp/verify',
+      payload: { phone: '+84903333444', code: otpProvider.lastSent!.code },
+    });
+    expect(realVerify.statusCode).toBe(200);
+  });
+
   it('responds ok on GET /health', async () => {
     const res = await app.inject({ method: 'GET', url: '/health' });
     expect(res.statusCode).toBe(200);

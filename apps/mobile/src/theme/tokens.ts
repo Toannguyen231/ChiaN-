@@ -19,7 +19,15 @@ export const colors = {
   // Subtle pastel tint surfaces harmonious with Design System
   sage: '#E4F0E7',
   butter: '#FBF3D5',
-  butterInk: '#6B5416',
+  butterInk: '#7A5612',
+
+  // Warm Modern Editorial Fintech v2 semantic tokens (aligned with Figma Redesign v2)
+  surfaceSubtle: '#EFF2EB',
+  forestElevated: '#1F4D3F',
+  divider: '#ECF0E8',
+  oweSurface: '#FDF1EC',
+  positive: '#176B4A',
+  positiveSurface: '#E5F5EC',
 } as const;
 
 export const fonts = {
@@ -127,8 +135,8 @@ export const shadows = {
   card: {
     shadowColor: '#173E32',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.06,
-    shadowRadius: 12,
+    shadowOpacity: 0.045,
+    shadowRadius: 14,
     elevation: 2,
   },
   elevated: {
@@ -140,8 +148,8 @@ export const shadows = {
   },
   hero: {
     shadowColor: '#173E32',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.18,
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.16,
     shadowRadius: 24,
     elevation: 6,
   },

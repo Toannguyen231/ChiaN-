@@ -203,7 +203,7 @@ export function ActivityScreen() {
       case 'SETTLEMENT_REPORTED':
       case 'SETTLEMENT_REJECTED':
         return (
-          <View style={[styles.badge, { backgroundColor: colors.peach }]}>
+          <View style={[styles.badge, { backgroundColor: colors.oweSurface }]}>
             <IconClock width={20} height={20} color={colors.coral} />
           </View>
         );
@@ -215,7 +215,7 @@ export function ActivityScreen() {
         );
       case 'REMINDER_SENT':
         return (
-          <View style={[styles.badge, { backgroundColor: colors.peach }]}>
+          <View style={[styles.badge, { backgroundColor: colors.butter }]}>
             <IconBell width={20} height={20} />
           </View>
         );
@@ -224,7 +224,7 @@ export function ActivityScreen() {
       case 'MEMBER_LEFT':
       case 'MEMBER_REMOVED':
         return (
-          <View style={[styles.badge, { backgroundColor: colors.lime }]}>
+          <View style={[styles.badge, { backgroundColor: colors.surfaceSubtle }]}>
             <IconLink width={20} height={20} />
           </View>
         );

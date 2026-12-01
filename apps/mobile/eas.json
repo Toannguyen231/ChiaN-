@@ -18,7 +18,6 @@
       "environment": "preview"
     },
     "production": {
-      "autoIncrement": true,
       "env": {
         "CHIANE_RELEASE_BUILD": "1"
       },

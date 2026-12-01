@@ -12,7 +12,7 @@ import {
 } from '@chiane/shared';
 import IconCopy from '../../../assets/figma/icon-copy.svg';
 import IconReceipt from '../../../assets/figma/icon-receipt.svg';
-import IconShieldPurple from '../../../assets/figma/icon-shield-purple.svg';
+import IconShield from '../../../assets/figma/icon-shield.svg';
 import {
   AnimatedSegmentedControl,
   AppHeader,
@@ -146,7 +146,12 @@ export function PaymentScreen({ navigation, route }: Props) {
           ? 'Đã báo chuyển khoản thành công!'
           : 'Đã báo thanh toán tiền mặt!'
       );
-      navigation.replace(settlement.status === 'CONFIRMED' ? 'PaymentCompleted' : 'WaitingConfirmation', { settlementId: settlement.id });
+      navigation.replace(
+        settlement.status === 'CONFIRMED'
+          ? 'PaymentCompleted'
+          : 'WaitingConfirmation',
+        { settlementId: settlement.id }
+      );
     } catch (err) {
       setErrorText(
         err instanceof ApiClientError
@@ -167,7 +172,9 @@ export function PaymentScreen({ navigation, route }: Props) {
           <ChiaNeButton
             label={
               method === 'BANK_TRANSFER'
-                ? (vietQrPayload ? 'Tôi đã chuyển khoản' : 'Tôi đã chuyển khoản bằng cách khác')
+                ? vietQrPayload
+                  ? 'Tôi đã chuyển khoản'
+                  : 'Tôi đã chuyển khoản bằng cách khác'
                 : 'Báo đã thanh toán tiền mặt'
             }
             variant="primary"
@@ -178,7 +185,7 @@ export function PaymentScreen({ navigation, route }: Props) {
       }
     >
       {loading && !balances ? (
-        <StateView kind="loading" title="Đang chuẩn bị thông tin..." />
+        <StateView kind="loading" title="Đang chuẩn bị phiếu thanh toán..." />
       ) : errorText && !balances ? (
         <StateView
           kind="error"
@@ -191,21 +198,9 @@ export function PaymentScreen({ navigation, route }: Props) {
         <View style={styles.content}>
           {errorText ? <Text style={styles.errorText}>{errorText}</Text> : null}
 
-          <View style={styles.forestHero}>
-            <Text style={styles.heroEyebrow}>
-              {`BẠN CHUYỂN CHO ${recipient.displayName.toUpperCase()}`}
-            </Text>
-            <Text style={[styles.heroAmount, tabularNums]}>
-              {formatVnd(amountVnd)}
-            </Text>
-            <Text style={styles.heroMeta}>
-              {`${balances.groupName} · Đã tối ưu số dư`}
-            </Text>
-          </View>
-
           <AnimatedSegmentedControl<SettlementMethod>
             options={[
-              { key: 'BANK_TRANSFER', label: 'Chuyển khoản' },
+              { key: 'BANK_TRANSFER', label: 'Chuyển khoản VietQR' },
               { key: 'CASH', label: 'Tiền mặt' },
             ]}
             value={method}
@@ -214,78 +209,148 @@ export function PaymentScreen({ navigation, route }: Props) {
 
           {method === 'BANK_TRANSFER' && vietQrPayload ? (
             <>
-              <View style={styles.qrCard}>
-                <VietQrMatrix payload={vietQrPayload} size={196} />
-                <Text style={styles.holderName}>
-                  {(bankPreview?.bankAccountHolder || recipient.displayName).toUpperCase()}
-                </Text>
-                <Text style={styles.bankMeta}>
-                  {bankPreview?.hasRealBank
-                    ? `${bankPreview.bankName ?? 'Ngân hàng'} · ${bankPreview.bankAccountNumber ?? ''}`
-                    : 'Người nhận chưa cập nhật tài khoản ngân hàng'}
-                </Text>
-                <Text style={styles.qrNotice}>
-                  Nếu dùng cùng điện thoại, sao chép số tài khoản và nội dung rồi mở ứng dụng ngân hàng để chuyển.
-                </Text>
-              </View>
-
-              <ScalePressable
-                accessibilityRole="button"
-                onPress={() => void handleCopyMemo()}
-                scaleTo={0.98}
-                style={styles.memoBox}
-              >
-                <Text style={styles.memoText} numberOfLines={1}>
-                  {`Nội dung: ${memo}`}
-                </Text>
-                <IconCopy width={20} height={20} />
-              </ScalePressable>
-
-              <View style={styles.secondaryRow}>
-                {bankPreview?.bankAccountNumber ? (
-                  <Pressable onPress={() => void handleCopyAccount()} hitSlop={8}>
-                    <Text style={styles.secondaryAction}>📋 Sao chép STK</Text>
-                  </Pressable>
-                ) : (
-                  <View />
-                )}
-                <Pressable onPress={() => void handleShareInfo()} hitSlop={8}>
-                  <Text style={styles.secondaryAction}>Chia sẻ thông tin</Text>
-                </Pressable>
-              </View>
-            </>
-          ) : method === 'BANK_TRANSFER' ? (
-            <InfoCard tone="white" style={styles.cashCard}>
-              <Text style={styles.cashTitle}>
-                {bankPreview?.hasRealBank ? 'Chưa tạo được mã VietQR' : 'Người nhận chưa thêm tài khoản ngân hàng'}
-              </Text>
-              <Text style={styles.cashSub}>
-                Hỏi người nhận số tài khoản để chuyển bằng ứng dụng ngân hàng, hoặc chọn Tiền mặt ở trên.
-                Chỉ báo đã chuyển sau khi giao dịch thành công.
-              </Text>
-            </InfoCard>
-          ) : (
-            <InfoCard tone="white" style={styles.cashCard}>
-              <View style={styles.cashTopRow}>
-                <View style={styles.cashBadge}>
-                  <IconReceipt width={22} height={22} />
-                </View>
-                <View style={styles.cashTextCol}>
-                  <Text style={styles.cashTitle}>Thanh toán trực tiếp bằng tiền mặt</Text>
-                  <Text style={styles.cashSub}>
-                    {`Gửi ${formatVnd(amountVnd)} cho ${recipient.displayName}, sau đó bấm nút bên dưới để ghi nhận.`}
+              {/* Unified Boarding-Pass VietQR Slip */}
+              <View style={styles.slipCard}>
+                <View style={styles.slipTopHero}>
+                  <Text style={styles.heroEyebrow}>
+                    {`BẠN CHUYỂN CHO ${recipient.displayName.toUpperCase()}`}
+                  </Text>
+                  <Text style={[styles.heroAmount, tabularNums]}>
+                    {formatVnd(amountVnd)}
+                  </Text>
+                  <Text style={styles.heroMeta}>
+                    {`${balances.groupName} · Đã tối ưu số dư`}
                   </Text>
                 </View>
+
+                <View style={styles.perforationRow}>
+                  <View style={[styles.notchCircle, styles.notchLeft]} />
+                  <View style={styles.dashedLine} />
+                  <View style={[styles.notchCircle, styles.notchRight]} />
+                </View>
+
+                <View style={styles.slipBottomQr}>
+                  <View style={styles.napasPill}>
+                    <Text style={styles.napasPillText}>NAPAS 24/7 · VIETQR</Text>
+                  </View>
+
+                  <View style={styles.qrFrame}>
+                    <VietQrMatrix payload={vietQrPayload} size={198} />
+                  </View>
+
+                  <Text style={styles.holderName}>
+                    {(bankPreview?.bankAccountHolder || recipient.displayName).toUpperCase()}
+                  </Text>
+                  <Text style={[styles.bankMeta, tabularNums]}>
+                    {`${bankPreview?.bankName ?? 'Ngân hàng'} · ${bankPreview?.bankAccountNumber ?? ''}`}
+                  </Text>
+
+                  <View style={styles.copyRowsStack}>
+                    {bankPreview?.bankAccountNumber ? (
+                      <ScalePressable
+                        accessibilityRole="button"
+                        onPress={() => void handleCopyAccount()}
+                        scaleTo={0.98}
+                        style={styles.copyBoxRow}
+                      >
+                        <View style={styles.copyBoxTextCol}>
+                          <Text style={styles.copyBoxLabel}>SỐ TÀI KHOẢN</Text>
+                          <Text style={[styles.copyBoxValue, tabularNums]} numberOfLines={1}>
+                            {bankPreview.bankAccountNumber}
+                          </Text>
+                        </View>
+                        <View style={styles.copyBadge}>
+                          <IconCopy width={14} height={14} />
+                          <Text style={styles.copyBadgeText}>Chép</Text>
+                        </View>
+                      </ScalePressable>
+                    ) : null}
+
+                    <ScalePressable
+                      accessibilityRole="button"
+                      onPress={() => void handleCopyMemo()}
+                      scaleTo={0.98}
+                      style={styles.copyBoxRow}
+                    >
+                      <View style={styles.copyBoxTextCol}>
+                        <Text style={styles.copyBoxLabel}>NỘI DUNG CHUYỂN KHOẢN</Text>
+                        <Text style={styles.copyBoxValue} numberOfLines={1}>
+                          {memo}
+                        </Text>
+                      </View>
+                      <View style={styles.copyBadge}>
+                        <IconCopy width={14} height={14} />
+                        <Text style={styles.copyBadgeText}>Chép</Text>
+                      </View>
+                    </ScalePressable>
+                  </View>
+                </View>
               </View>
-            </InfoCard>
+
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => void handleShareInfo()}
+                hitSlop={8}
+                style={styles.shareLinkBtn}
+              >
+                <Text style={styles.secondaryAction}>Chia sẻ thông tin chuyển khoản ›</Text>
+              </Pressable>
+            </>
+          ) : (
+            <>
+              <View style={styles.forestHero}>
+                <Text style={styles.heroEyebrow}>
+                  {`BẠN CHUYỂN CHO ${recipient.displayName.toUpperCase()}`}
+                </Text>
+                <Text style={[styles.heroAmount, tabularNums]}>
+                  {formatVnd(amountVnd)}
+                </Text>
+                <Text style={styles.heroMeta}>
+                  {`${balances.groupName} · Đã tối ưu số dư`}
+                </Text>
+              </View>
+
+              {method === 'BANK_TRANSFER' ? (
+                <InfoCard tone="white" style={styles.cashCard}>
+                  <Text style={styles.cashTitle}>
+                    {bankPreview?.hasRealBank
+                      ? 'Chưa tạo được mã VietQR'
+                      : 'Người nhận chưa thêm tài khoản ngân hàng'}
+                  </Text>
+                  <Text style={styles.cashSub}>
+                    Hỏi người nhận số tài khoản để chuyển bằng ứng dụng ngân hàng, hoặc chuyển sang Tiền mặt ở trên. Chỉ báo đã chuyển sau khi giao dịch thành công.
+                  </Text>
+                </InfoCard>
+              ) : (
+                <InfoCard tone="white" style={styles.cashCard}>
+                  <View style={styles.cashTopRow}>
+                    <View style={styles.cashBadge}>
+                      <IconReceipt width={22} height={22} />
+                    </View>
+                    <View style={styles.cashTextCol}>
+                      <Text style={styles.cashTitle}>
+                        Thanh toán trực tiếp bằng tiền mặt
+                      </Text>
+                      <Text style={styles.cashSub}>
+                        {`Gửi ${formatVnd(amountVnd)} cho ${recipient.displayName}, sau đó bấm nút bên dưới để ghi nhận.`}
+                      </Text>
+                    </View>
+                  </View>
+                </InfoCard>
+              )}
+            </>
           )}
 
           <View style={styles.safetyCard}>
-            <IconShieldPurple width={22} height={22} />
+            <View style={styles.safetyBadge}>
+              <IconShield width={18} height={18} />
+            </View>
             <Text style={styles.safetyText}>
-              {recipient.isPlaceholder ? 'Thành viên này chưa dùng app — khoản thanh toán sẽ được ghi nhận hoàn tất ngay.' : method === 'BANK_TRANSFER'
-                ? 'Kiểm tra kỹ tên người nhận trước khi chuyển. Người nhận sẽ xác nhận sau khi nhận được tiền.'
-                : 'Số dư trong nhóm sẽ được gạch nợ ngay sau khi người nhận xác nhận đã nhận tiền.'}
+              {recipient.isPlaceholder
+                ? 'Thành viên này chưa dùng app — khoản thanh toán sẽ được ghi nhận hoàn tất ngay.'
+                : method === 'BANK_TRANSFER'
+                  ? 'Kiểm tra kỹ tên người nhận trước khi chuyển. Số dư chỉ gạch nợ sau khi người nhận xác nhận.'
+                  : 'Số dư trong nhóm sẽ được gạch nợ ngay sau khi người nhận xác nhận đã nhận tiền.'}
             </Text>
           </View>
         </View>
@@ -303,8 +368,75 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: colors.coral,
   },
+  slipCard: {
+    backgroundColor: colors.white,
+    borderRadius: radii.heroCard,
+    borderWidth: 1,
+    borderColor: colors.line,
+    overflow: 'hidden',
+    ...shadows.elevated,
+  },
+  slipTopHero: {
+    backgroundColor: colors.forest,
+    padding: 20,
+    gap: 6,
+  },
+  perforationRow: {
+    height: 20,
+    backgroundColor: colors.white,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  notchCircle: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: colors.paper,
+  },
+  notchLeft: {
+    marginLeft: -10,
+  },
+  notchRight: {
+    marginRight: -10,
+  },
+  dashedLine: {
+    flex: 1,
+    height: 1,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: colors.line,
+    marginHorizontal: 8,
+  },
+  slipBottomQr: {
+    paddingHorizontal: 18,
+    paddingTop: 6,
+    paddingBottom: 18,
+    alignItems: 'center',
+    gap: 6,
+  },
+  napasPill: {
+    backgroundColor: colors.surfaceSubtle,
+    borderRadius: radii.pill,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    marginBottom: 4,
+  },
+  napasPillText: {
+    fontFamily: fonts.bold,
+    fontSize: 10,
+    letterSpacing: 0.6,
+    color: colors.forest,
+  },
+  qrFrame: {
+    padding: 10,
+    borderRadius: 16,
+    backgroundColor: colors.paper,
+    borderWidth: 1,
+    borderColor: colors.line,
+  },
   forestHero: {
-    minHeight: 144,
+    minHeight: 138,
     backgroundColor: colors.forest,
     borderRadius: radii.heroCard,
     padding: 20,
@@ -315,12 +447,13 @@ const styles = StyleSheet.create({
   heroEyebrow: {
     fontFamily: fonts.semiBold,
     fontSize: 10,
+    letterSpacing: 0.5,
     color: colors.lime,
   },
   heroAmount: {
-    fontFamily: fonts.bold,
-    fontSize: 36,
-    lineHeight: 46,
+    fontFamily: fonts.extraBold,
+    fontSize: 34,
+    lineHeight: 42,
     color: colors.white,
   },
   heroMeta: {
@@ -328,21 +461,11 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: colors.onForestLabel,
   },
-  qrCard: {
-    backgroundColor: colors.white,
-    borderRadius: radii.featureCard,
-    borderWidth: 1,
-    borderColor: colors.line,
-    padding: 20,
-    alignItems: 'center',
-    gap: 6,
-    ...shadows.card,
-  },
   holderName: {
-    fontFamily: fonts.semiBold,
+    fontFamily: fonts.bold,
     fontSize: 14,
     color: colors.ink,
-    marginTop: 8,
+    marginTop: 6,
     textAlign: 'center',
   },
   bankMeta: {
@@ -350,38 +473,61 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: colors.muted,
     textAlign: 'center',
+    marginBottom: 8,
   },
-  qrNotice: {
-    fontFamily: fonts.semiBold,
-    fontSize: 10,
-    color: colors.forest,
-    marginTop: 6,
-    textAlign: 'center',
+  copyRowsStack: {
+    width: '100%',
+    gap: 8,
   },
-  memoBox: {
-    minHeight: 54,
-    backgroundColor: colors.lavender,
-    borderRadius: radii.input,
-    paddingHorizontal: 16,
+  copyBoxRow: {
+    backgroundColor: colors.surfaceSubtle,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 12,
+    gap: 10,
   },
-  memoText: {
+  copyBoxTextCol: {
     flex: 1,
-    fontFamily: fonts.medium,
-    fontSize: 12,
-    color: colors.purple,
+    minWidth: 0,
+    gap: 2,
   },
-  secondaryRow: {
+  copyBoxLabel: {
+    fontFamily: fonts.semiBold,
+    fontSize: 10,
+    letterSpacing: 0.4,
+    color: colors.muted,
+  },
+  copyBoxValue: {
+    fontFamily: fonts.semiBold,
+    fontSize: 13,
+    color: colors.ink,
+  },
+  copyBadge: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingHorizontal: 6,
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: colors.white,
+    borderRadius: radii.pill,
+    borderWidth: 1,
+    borderColor: colors.line,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  copyBadgeText: {
+    fontFamily: fonts.semiBold,
+    fontSize: 11,
+    color: colors.forest,
+  },
+  shareLinkBtn: {
+    alignSelf: 'center',
+    paddingVertical: 4,
   },
   secondaryAction: {
     fontFamily: fonts.semiBold,
-    fontSize: 12,
+    fontSize: 13,
     color: colors.forest,
   },
   cashCard: {
@@ -398,7 +544,7 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 14,
-    backgroundColor: colors.lavender,
+    backgroundColor: colors.surfaceSubtle,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -418,18 +564,29 @@ const styles = StyleSheet.create({
     color: colors.muted,
   },
   safetyCard: {
-    backgroundColor: colors.lavender,
+    backgroundColor: colors.white,
     borderRadius: radii.card,
-    padding: 15,
+    borderWidth: 1,
+    borderColor: colors.line,
+    padding: 14,
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'center',
     gap: 12,
+    ...shadows.card,
+  },
+  safetyBadge: {
+    width: 34,
+    height: 34,
+    borderRadius: 11,
+    backgroundColor: colors.surfaceSubtle,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   safetyText: {
     flex: 1,
     fontFamily: fonts.regular,
     fontSize: 12,
-    lineHeight: 18,
-    color: colors.purple,
+    lineHeight: 17,
+    color: colors.muted,
   },
 });

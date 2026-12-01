@@ -14,7 +14,7 @@ import {
 import type { AuthStackParamList } from '../../navigation/types';
 import { ApiClientError } from '../../services/apiClient';
 import { useAuthStore } from '../../store/authStore';
-import { colors, fonts, typography } from '../../theme/tokens';
+import { colors, fonts, radii, shadows, tabularNums, typography } from '../../theme/tokens';
 
 type Props = NativeStackScreenProps<AuthStackParamList, 'OtpVerify'>;
 
@@ -62,7 +62,6 @@ export function OtpVerifyScreen({ navigation, route }: Props) {
     setErrorText(null);
     try {
       await verifyOtp(phone, code);
-      // RootNavigator transitions automatically based on authStore status
     } catch (err) {
       if (err instanceof ApiClientError) {
         if (err.code === 'OTP_EXPIRED') {
@@ -137,7 +136,7 @@ export function OtpVerifyScreen({ navigation, route }: Props) {
         hitSlop={8}
         style={styles.changePhoneBtn}
       >
-        <Text style={styles.changePhoneText}>Đổi số điện thoại</Text>
+        <Text style={styles.changePhoneText}>Đổi số điện thoại ›</Text>
       </Pressable>
 
       <View style={styles.otpContainer}>
@@ -154,7 +153,7 @@ export function OtpVerifyScreen({ navigation, route }: Props) {
 
       <View style={styles.resendRow}>
         {resendLeft > 0 ? (
-          <Text style={styles.resendCountdown}>
+          <Text style={[styles.resendCountdown, tabularNums]}>
             {`Chưa nhận được mã? Gửi lại sau ${formatCountdown(resendLeft)}`}
           </Text>
         ) : (
@@ -188,20 +187,20 @@ export function OtpVerifyScreen({ navigation, route }: Props) {
 
       {__DEV__ && devOtpHint ? (
         <InfoCard tone="lime" style={styles.devCard}>
-          <Text style={styles.devText}>
+          <Text style={[styles.devText, tabularNums]}>
             {`[DEV MODE] Mã OTP thử nghiệm: ${devOtpHint}`}
           </Text>
         </InfoCard>
       ) : null}
 
-      <InfoCard tone="white" style={styles.securityCard}>
-        <View style={styles.securityRow}>
-          <IconShieldMuted width={26} height={26} />
-          <Text style={styles.securityText}>
-            {'Giữ mã này cho riêng bạn nhé.\nChiaNè không bao giờ hỏi mã qua chat.'}
-          </Text>
+      <View style={styles.securityCard}>
+        <View style={styles.securityBadge}>
+          <IconShieldMuted width={20} height={20} />
         </View>
-      </InfoCard>
+        <Text style={styles.securityText}>
+          {'Giữ mã này cho riêng bạn nhé.\nChiaNè không bao giờ hỏi mã xác thực qua tin nhắn.'}
+        </Text>
+      </View>
     </ScreenContainer>
   );
 }
@@ -213,27 +212,27 @@ const styles = StyleSheet.create({
   headline: {
     ...typography.screenHeading,
     color: colors.ink,
-    marginBottom: 12,
+    marginBottom: 10,
   },
   subtitle: {
     ...typography.body,
     color: colors.muted,
-    marginBottom: 12,
+    marginBottom: 10,
   },
   changePhoneBtn: {
     alignSelf: 'flex-start',
     minHeight: 36,
     justifyContent: 'center',
-    marginBottom: 28,
+    marginBottom: 24,
   },
   changePhoneText: {
     fontFamily: fonts.semiBold,
-    fontSize: 12,
+    fontSize: 13,
     lineHeight: 18,
     color: colors.forest,
   },
   otpContainer: {
-    marginBottom: 22,
+    marginBottom: 20,
   },
   resendRow: {
     minHeight: 32,
@@ -279,15 +278,29 @@ const styles = StyleSheet.create({
     color: colors.forest,
   },
   securityCard: {
-    marginTop: 12,
-  },
-  securityRow: {
+    marginTop: 8,
+    backgroundColor: colors.white,
+    borderRadius: radii.card,
+    borderWidth: 1,
+    borderColor: colors.line,
+    padding: 15,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 14,
+    gap: 12,
+    ...shadows.card,
+  },
+  securityBadge: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    backgroundColor: colors.surfaceSubtle,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   securityText: {
     ...typography.caption,
+    fontSize: 12,
+    lineHeight: 17,
     color: colors.muted,
     flex: 1,
   },

@@ -46,6 +46,75 @@ function resolveCandidateBaseUrls(): string[] {
 const CANDIDATE_BASE_URLS = resolveCandidateBaseUrls();
 let activeBaseUrl = CANDIDATE_BASE_URLS[0];
 
+const TRANSIENT_WAKE_STATUSES = new Set([502, 503, 504, 520, 521, 522, 523, 524]);
+const REQUEST_TIMEOUT_MS = 35_000;
+const SLOW_WAKE_THRESHOLD_MS = 3_200;
+
+let isWakingServer = false;
+const wakeListeners = new Set<(waking: boolean) => void>();
+let activeSlowRequests = 0;
+
+function notifyWakeListeners(next: boolean): void {
+  if (isWakingServer === next) {
+    return;
+  }
+  isWakingServer = next;
+  for (const listener of wakeListeners) {
+    listener(next);
+  }
+}
+
+export function getIsWakingServer(): boolean {
+  return isWakingServer;
+}
+
+export function subscribeServerWakeState(
+  listener: (waking: boolean) => void
+): () => void {
+  wakeListeners.add(listener);
+  listener(isWakingServer);
+  return () => {
+    wakeListeners.delete(listener);
+  };
+}
+
+function sleepMs(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function fetchWithTimeout(
+  url: string,
+  init: RequestInit,
+  timeoutMs = REQUEST_TIMEOUT_MS
+): Promise<Response> {
+  const controller = new AbortController();
+  const externalSignal = init.signal;
+  const onExternalAbort = () => controller.abort();
+  if (externalSignal) {
+    if (externalSignal.aborted) {
+      controller.abort();
+    } else {
+      externalSignal.addEventListener('abort', onExternalAbort, { once: true });
+    }
+  }
+
+  const timer = setTimeout(() => {
+    controller.abort();
+  }, timeoutMs);
+
+  try {
+    return await fetch(url, {
+      ...init,
+      signal: controller.signal,
+    });
+  } finally {
+    clearTimeout(timer);
+    if (externalSignal) {
+      externalSignal.removeEventListener('abort', onExternalAbort);
+    }
+  }
+}
+
 export const API_BASE_URL = activeBaseUrl;
 
 export function getPublicWebUrl(path: string): string {
@@ -57,35 +126,153 @@ export function receiptImageSource(url: string) {
   return url.startsWith('/api/v1/uploads/') ? `${activeBaseUrl}${url}` : url;
 }
 
+let warmUpPromise: Promise<void> | null = null;
+let lastWarmUpAt = 0;
+
+/** Silently wakes sleeping free-tier servers (e.g. Render) when app opens or foregrounds. */
+export async function warmUpApiServer(): Promise<void> {
+  const now = Date.now();
+  if (warmUpPromise) {
+    return warmUpPromise;
+  }
+  if (now - lastWarmUpAt < 30_000) {
+    return;
+  }
+
+  warmUpPromise = (async () => {
+    lastWarmUpAt = Date.now();
+    let markedSlow = false;
+    const slowTimer = setTimeout(() => {
+      markedSlow = true;
+      activeSlowRequests += 1;
+      notifyWakeListeners(true);
+    }, SLOW_WAKE_THRESHOLD_MS);
+
+    try {
+      const origin = activeBaseUrl;
+      if (!origin) return;
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        try {
+          const res = await fetchWithTimeout(
+            `${origin}/health`,
+            { method: 'GET', headers: { Accept: 'application/json' } },
+            REQUEST_TIMEOUT_MS
+          );
+          if (res.ok || !TRANSIENT_WAKE_STATUSES.has(res.status)) {
+            return;
+          }
+        } catch {
+          // Retry once on cold-start socket timeout
+        }
+        if (attempt === 0) {
+          await sleepMs(1_500);
+        }
+      }
+    } finally {
+      clearTimeout(slowTimer);
+      if (markedSlow) {
+        activeSlowRequests = Math.max(0, activeSlowRequests - 1);
+        notifyWakeListeners(activeSlowRequests > 0);
+      }
+      warmUpPromise = null;
+    }
+  })();
+
+  return warmUpPromise;
+}
+
 async function fetchFromApi(path: string, init: RequestInit): Promise<Response> {
   const orderedUrls = [
     activeBaseUrl,
     ...CANDIDATE_BASE_URLS.filter((url) => url !== activeBaseUrl),
   ];
 
-  let lastError: unknown;
-  for (let i = 0; i < orderedUrls.length; i++) {
-    const baseUrl = orderedUrls[i];
-    const hasMoreCandidates = i < orderedUrls.length - 1;
-    try {
-      const response = await fetch(`${baseUrl}${path}`, init);
-      const contentType = response.headers.get('content-type') ?? '';
-      // If an un-restarted Metro server returned its web HTML fallback instead of JSON API response, try next candidate
-      if (hasMoreCandidates && contentType.includes('text/html')) {
-        continue;
+  const method = (init.method ?? 'GET').toUpperCase();
+  const isRetrySafeMethod =
+    method === 'GET' ||
+    path === '/health' ||
+    path === '/api/v1/auth/otp/request' ||
+    path === '/api/v1/auth/refresh';
+  const backoffsMs = [1_500, 3_000];
+
+  let markedSlow = false;
+  const slowTimer = setTimeout(() => {
+    markedSlow = true;
+    activeSlowRequests += 1;
+    notifyWakeListeners(true);
+  }, SLOW_WAKE_THRESHOLD_MS);
+
+  try {
+    let lastError: unknown;
+    const maxAttempts = 3;
+
+    for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+      let shouldRetryTransient = false;
+
+      for (let i = 0; i < orderedUrls.length; i += 1) {
+        const baseUrl = orderedUrls[i];
+        const hasMoreCandidates = i < orderedUrls.length - 1;
+        try {
+          const response = await fetchWithTimeout(
+            `${baseUrl}${path}`,
+            init,
+            REQUEST_TIMEOUT_MS
+          );
+          const contentType = response.headers.get('content-type') ?? '';
+
+          // If an un-restarted Metro server returned its web HTML fallback instead of JSON API response, try next candidate
+          if (
+            hasMoreCandidates &&
+            contentType.includes('text/html') &&
+            !path.startsWith('/legal/')
+          ) {
+            continue;
+          }
+
+          if (TRANSIENT_WAKE_STATUSES.has(response.status)) {
+            shouldRetryTransient = attempt < maxAttempts - 1;
+            if (!shouldRetryTransient) {
+              activeBaseUrl = baseUrl;
+              return response;
+            }
+            break;
+          }
+
+          activeBaseUrl = baseUrl;
+          return response;
+        } catch (err) {
+          if (init.signal?.aborted) throw err;
+          lastError = err;
+          if (!hasMoreCandidates) {
+            if (isRetrySafeMethod && attempt < maxAttempts - 1) {
+              shouldRetryTransient = true;
+            } else {
+              throw err;
+            }
+          }
+        }
       }
-      activeBaseUrl = baseUrl;
-      return response;
-    } catch (err) {
-      if (init.signal?.aborted) throw err;
-      lastError = err;
-      if (!hasMoreCandidates) {
-        throw err;
+
+      if (!shouldRetryTransient) {
+        break;
       }
+
+      if (!markedSlow) {
+        markedSlow = true;
+        activeSlowRequests += 1;
+        notifyWakeListeners(true);
+      }
+      await sleepMs(backoffsMs[attempt] ?? 2_000);
+    }
+
+    throw lastError ?? new Error('Network request failed');
+  } finally {
+    clearTimeout(slowTimer);
+    if (markedSlow) {
+      activeSlowRequests = Math.max(0, activeSlowRequests - 1);
+      notifyWakeListeners(activeSlowRequests > 0);
     }
   }
-
-  throw lastError ?? new Error('Network request failed');
 }
 
 export class ApiClientError extends Error {
@@ -205,7 +392,7 @@ export async function apiRequest<T>(
     throw new ApiClientError(
       0,
       'NETWORK_ERROR',
-      'Không thể kết nối máy chủ. Kiểm tra mạng và thử lại nhé.'
+      'Máy chủ đang khởi động hoặc mạng chập chờn. Bạn bấm thử lại sau vài giây nhé.'
     );
   }
 

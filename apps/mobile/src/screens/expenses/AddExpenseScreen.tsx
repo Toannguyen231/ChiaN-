@@ -32,6 +32,9 @@ import {
   ChiaNeButton,
   ChiaNeChip,
   ChiaNeInput,
+  IconCamera,
+  IconImage,
+  IconSparkles,
   LuckyWheelModal,
   ScalePressable,
   ScreenContainer,
@@ -647,12 +650,13 @@ export function AddExpenseScreen({ navigation, route }: Props) {
               scaleTo={0.95}
               style={styles.ocrCompactPill}
             >
+              <IconSparkles width={14} height={14} color={colors.lime} />
               <Text style={styles.ocrCompactPillText}>
                 {scanningReceipt
-                  ? '⏳ Đang quét...'
+                  ? 'Đang đọc bill...'
                   : receiptImageUri
-                    ? '📷 Quét lại bill'
-                    : '✨ Quét bill AI'}
+                    ? 'Quét lại bill'
+                    : 'Quét bill AI'}
               </Text>
             </ScalePressable>
           </View>
@@ -661,7 +665,7 @@ export function AddExpenseScreen({ navigation, route }: Props) {
             <View style={styles.inlinePickerCard}>
               <View style={styles.inlinePickerHeader}>
                 <View style={styles.inlinePickerTitleCol}>
-                  <Text style={styles.inlinePickerTitle}>✨ Quét hóa đơn AI</Text>
+                  <Text style={styles.inlinePickerTitle}>Quét hóa đơn bằng AI</Text>
                   <Text style={styles.inlinePickerSub}>
                     Chụp ảnh mới hoặc chọn ảnh có sẵn, AI sẽ tự đọc số tiền và tách món.
                   </Text>
@@ -681,7 +685,8 @@ export function AddExpenseScreen({ navigation, route }: Props) {
                   scaleTo={0.96}
                   style={styles.inlineCameraBtn}
                 >
-                  <Text style={styles.inlineCameraBtnText}>📷 Chụp ảnh mới</Text>
+                  <IconCamera width={16} height={16} color={colors.lime} />
+                  <Text style={styles.inlineCameraBtnText}>Chụp ảnh mới</Text>
                 </ScalePressable>
                 <ScalePressable
                   accessibilityRole="button"
@@ -689,7 +694,8 @@ export function AddExpenseScreen({ navigation, route }: Props) {
                   scaleTo={0.96}
                   style={styles.inlineGalleryBtn}
                 >
-                  <Text style={styles.inlineGalleryBtnText}>🖼️ Chọn ảnh từ máy</Text>
+                  <IconImage width={16} height={16} color={colors.forest} />
+                  <Text style={styles.inlineGalleryBtnText}>Chọn ảnh từ máy</Text>
                 </ScalePressable>
               </View>
             </View>
@@ -697,7 +703,7 @@ export function AddExpenseScreen({ navigation, route }: Props) {
 
           {/* 2) Hero Amount Input */}
           <View style={styles.amountCard}>
-            <Text style={styles.amountEyebrow}>SỐ TIỀN · Ví dụ 120k = 120.000 ₫</Text>
+            <Text style={styles.amountEyebrow}>SỐ TIỀN KHOẢN CHI · GÕ NHANH 120K = 120.000 ₫</Text>
             <View style={styles.amountRow}>
               <VndInput
                 amount={draft.amountVnd}
@@ -1344,7 +1350,9 @@ const styles = StyleSheet.create({
   },
   groupBadge: {
     flexShrink: 1,
-    backgroundColor: colors.lavender,
+    backgroundColor: colors.surfaceSubtle,
+    borderWidth: 1,
+    borderColor: colors.line,
     borderRadius: radii.pill,
     paddingHorizontal: 14,
     paddingVertical: 7,
@@ -1352,13 +1360,16 @@ const styles = StyleSheet.create({
   groupBadgeText: {
     fontFamily: fonts.semiBold,
     fontSize: 12,
-    color: colors.purple,
+    color: colors.forest,
   },
   ocrCompactPill: {
     backgroundColor: colors.forest,
     borderRadius: radii.pill,
     paddingHorizontal: 14,
     paddingVertical: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
     ...shadows.card,
   },
   ocrCompactPillText: {
@@ -1368,12 +1379,12 @@ const styles = StyleSheet.create({
   },
   amountCard: {
     backgroundColor: colors.white,
-    borderRadius: radii.card,
+    borderRadius: radii.heroCard,
     borderWidth: 1,
     borderColor: colors.line,
-    paddingHorizontal: 16,
-    paddingTop: 12,
-    paddingBottom: 10,
+    paddingHorizontal: 18,
+    paddingTop: 14,
+    paddingBottom: 12,
     ...shadows.card,
   },
   amountEyebrow: {
@@ -1842,8 +1853,10 @@ const styles = StyleSheet.create({
     minHeight: 46,
     borderRadius: 14,
     backgroundColor: colors.forest,
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 7,
     paddingHorizontal: 10,
   },
   inlineCameraBtnText: {
@@ -1855,17 +1868,19 @@ const styles = StyleSheet.create({
     flex: 1,
     minHeight: 46,
     borderRadius: 14,
-    backgroundColor: colors.lavender,
+    backgroundColor: colors.surfaceSubtle,
     borderWidth: 1,
-    borderColor: 'rgba(110, 85, 165, 0.22)',
+    borderColor: colors.line,
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 7,
     paddingHorizontal: 10,
   },
   inlineGalleryBtnText: {
     fontFamily: fonts.semiBold,
     fontSize: 13,
-    color: colors.purple,
+    color: colors.forest,
   },
   modalActions: {
     gap: 10,

@@ -1,10 +1,11 @@
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
-import type { GuestSessionDto } from '@chiane/shared';
+import type { GuestSessionDto, UserProfile } from '@chiane/shared';
 
 const ACCESS_TOKEN_KEY = 'chiane.accessToken';
 const REFRESH_TOKEN_KEY = 'chiane.refreshToken';
 const GUEST_SESSION_KEY = 'chiane.guestSession';
+const CACHED_USER_KEY = 'chiane.cachedUser';
 
 interface WebStorageLike {
   getItem(key: string): string | null;
@@ -60,7 +61,28 @@ export const tokenStorage = {
     await Promise.all([
       removeItem(ACCESS_TOKEN_KEY),
       removeItem(REFRESH_TOKEN_KEY),
+      removeItem(CACHED_USER_KEY),
     ]);
+  },
+
+  async saveUserProfile(user: UserProfile): Promise<void> {
+    try {
+      await setItem(CACHED_USER_KEY, JSON.stringify(user));
+    } catch {
+      // Ignore non-critical profile cache failure
+    }
+  },
+
+  async getUserProfile(): Promise<UserProfile | null> {
+    const raw = await getItem(CACHED_USER_KEY);
+    if (!raw) {
+      return null;
+    }
+    try {
+      return JSON.parse(raw) as UserProfile;
+    } catch {
+      return null;
+    }
   },
 
   async saveGuestSession(session: GuestSessionDto): Promise<void> {
